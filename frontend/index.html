@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-accent="ocean">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GLOF-SAFE · Glacial Lake Early Warning</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bg:#eef4fb;--card:#fff;--glass:rgba(255,255,255,.8);--ink:#0b2033;--mute:#5b7389;--line:rgba(11,32,51,.1);--shadow:0 0.625rem 2.5rem rgba(14,60,100,.12);--dim:0;
+--pri:#0e7fb8;--pri2:#16b3a6;--h1:#0b4a73;--h2:#0e7fb8;--h3:#16b3a6;--CRITICAL:#ef4444;--HIGH:#f97316;--MEDIUM:#eab308;--LOW:#22c55e}
+[data-theme=dark]{--bg:#060d17;--card:#0d1a2a;--glass:rgba(255,255,255,.05);--ink:#eaf3fb;--mute:#8ea6bb;--line:rgba(255,255,255,.1);--shadow:0 0.625rem 2.5rem rgba(0,0,0,.5);--dim:.35;--pri:#38bdf8;--pri2:#2dd4bf}
+[data-accent=aurora]{--pri:#10b981;--pri2:#06b6d4;--h1:#064e3b;--h2:#0f9d6e;--h3:#22d3ee}
+[data-accent=sunset]{--pri:#f97316;--pri2:#ec4899;--h1:#7c2d12;--h2:#ea580c;--h3:#ec4899}
+[data-accent=violet]{--pri:#8b5cf6;--pri2:#06b6d4;--h1:#2e1065;--h2:#7c3aed;--h3:#06b6d4}
+*{box-sizing:border-box}html{font-size:clamp(1rem,1.05vw,1.25rem)}
+body{margin:0;color:var(--ink);font:0.9375rem/1.55 "Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(60rem 32rem at 90% -8%,color-mix(in srgb,var(--pri) 24%,transparent),transparent),radial-gradient(48rem 30rem at -8% 35%,color-mix(in srgb,var(--pri2) 18%,transparent),transparent),var(--bg);background-attachment:fixed;transition:background .3s,color .3s}
+button,input,select,textarea{font:inherit;color:inherit}h1,h2,h3{margin:0 0 0.375rem;letter-spacing:-.02em}h2{font-size:1.625rem}code{font-size:0.75rem;color:var(--mute)}
+@keyframes up{from{opacity:0;transform:translateY(0.875rem)}}
+.btn{border:0;border-radius:0.875rem;padding:0.75rem 1.375rem;cursor:pointer;font-weight:700;background:linear-gradient(90deg,var(--pri),var(--pri2));color:#fff;transition:.2s;box-shadow:0 0.375rem 1.25rem color-mix(in srgb,var(--pri) 35%,transparent)}
+.btn:hover{filter:brightness(1.1);transform:translateY(-0.125rem)}.btn:disabled{opacity:.6}.btn.ghost{background:transparent;border:0.0625rem solid var(--line);color:var(--ink);box-shadow:none}.btn.sm{padding:0.4375rem 0.875rem;font-size:0.8125rem;border-radius:0.625rem}
+input,select,textarea{width:100%;padding:0.8125rem 0.9375rem;border-radius:0.875rem;border:0.0625rem solid var(--line);background:color-mix(in srgb,var(--bg) 70%,transparent);margin:0.3125rem 0 0.875rem}
+input:focus,select:focus,textarea:focus{outline:0.125rem solid var(--pri);border-color:transparent}textarea{min-height:7.5rem;font-family:monospace;font-size:0.8125rem}
+label{font-size:0.8125rem;color:var(--mute);font-weight:700}.chk{display:flex;gap:0.5rem;align-items:center;padding:0.5rem 0}.chk input{width:auto;margin:0}
+.auth{display:grid;grid-template-columns:1.15fr 1fr;min-height:100vh}
+.hero{background:linear-gradient(rgba(0,0,0,var(--dim)),rgba(0,0,0,var(--dim))),linear-gradient(155deg,var(--h1),var(--h2) 60%,var(--h3));color:#fff;padding:4rem;display:flex;flex-direction:column;justify-content:center;position:relative;overflow:hidden}
+.hero>*:not(.orb),.heroban>*{position:relative;z-index:1}.hero h1{font-size:3.375rem;line-height:1.05;margin:1.375rem 0 1rem}.hero p{max-width:32.5rem;opacity:.9;font-size:1.125rem}
+.hero em{font-style:normal;background:linear-gradient(90deg,#fff,#a5f3fc);-webkit-background-clip:text;background-clip:text;color:transparent}
+.orb{position:absolute;border-radius:50%;filter:blur(3.75rem);opacity:.5;animation:fl 9s ease-in-out infinite alternate}.o1{width:21.25rem;height:21.25rem;background:var(--pri);right:-5.625rem;top:-4.375rem}.o2{width:17.5rem;height:17.5rem;background:var(--pri2);left:-5rem;bottom:-4.375rem;animation-delay:-4s}@keyframes fl{to{transform:translate(1.875rem,2.5rem) scale(1.15)}}
+.feat{display:grid;grid-template-columns:1fr 1fr;gap:0.75rem;margin-top:1.875rem;max-width:33.75rem}.feat div{background:rgba(255,255,255,.12);border:0.0625rem solid rgba(255,255,255,.2);backdrop-filter:blur(0.5rem);border-radius:1.125rem;padding:1rem;font-weight:700}.feat b{display:block;font-size:1.5rem}.feat small{display:block;font-weight:400;opacity:.8;font-size:0.8125rem}
+.logo{font-weight:800;font-size:1.3125rem;display:flex;align-items:center;gap:0.625rem}.logo i{width:2.375rem;height:2.375rem;border-radius:0.75rem;background:linear-gradient(135deg,var(--pri),var(--pri2));display:grid;place-items:center;font-style:normal;color:#fff;box-shadow:0 0.375rem 1.25rem color-mix(in srgb,var(--pri) 45%,transparent)}
+.formside{display:grid;place-items:center;padding:1.875rem;position:relative}.box{width:100%;max-width:28.125rem;background:var(--glass);backdrop-filter:blur(1.125rem);border:0.0625rem solid var(--line);border-radius:1.625rem;padding:2.25rem;box-shadow:var(--shadow);animation:up .6s both}.box h2{font-size:1.875rem}
+.sub{color:var(--mute);margin:0 0 1.25rem}.err{color:var(--CRITICAL);font-size:0.8125rem;min-height:1.25rem;margin:0 0 0.5rem}
+.tabs{display:flex;background:var(--bg);border:0.0625rem solid var(--line);border-radius:0.875rem;padding:0.25rem;margin-bottom:1.5rem}.tabs button{flex:1;border:0;background:none;padding:0.625rem;border-radius:0.6875rem;cursor:pointer;font-weight:700;color:var(--mute)}.tabs .on{background:linear-gradient(90deg,var(--pri),var(--pri2));color:#fff}
+.or{display:flex;align-items:center;gap:0.625rem;color:var(--mute);font-size:0.8125rem;margin:1rem 0}.or:before,.or:after{content:"";flex:1;height:0.0625rem;background:var(--line)}
+.topr{position:absolute;top:1.125rem;right:1.125rem;display:flex;gap:0.5rem;align-items:center}.tg{width:2.625rem;height:2.625rem;border-radius:50%;border:0.0625rem solid var(--line);background:var(--glass);cursor:pointer;font-size:1.0625rem;backdrop-filter:blur(0.625rem)}
+.sw{display:flex;gap:0.375rem}.sw i{width:1.375rem;height:1.375rem;border-radius:50%;cursor:pointer;border:0.125rem solid var(--card);box-shadow:0 0 0 0.0625rem var(--line);background:linear-gradient(135deg,var(--a),var(--b))}.sw i.on{box-shadow:0 0 0 0.125rem var(--ink)}
+.layout{display:grid;grid-template-columns:17rem 1fr;min-height:100vh}.rt{min-width:0}
+aside{background:var(--glass);backdrop-filter:blur(1.125rem);border-right:0.0625rem solid var(--line);padding:1.375rem 1rem;position:sticky;top:0;height:100vh;overflow:auto;display:flex;flex-direction:column;z-index:1100}
+aside .logo{padding:0.125rem 0.625rem 1.375rem}.nv{display:flex;align-items:center;gap:0.75rem;width:100%;text-align:left;border:0;background:none;padding:0.8125rem 0.875rem;border-radius:0.875rem;cursor:pointer;font-size:0.9375rem;font-weight:600;color:var(--mute);margin-bottom:0.25rem;transition:.15s}
+.nv span{font-size:1.1875rem;width:1.5rem;text-align:center}.nv:hover{background:color-mix(in srgb,var(--pri) 10%,transparent);color:var(--ink)}.nv.on{background:linear-gradient(90deg,color-mix(in srgb,var(--pri) 26%,transparent),transparent);color:var(--ink);box-shadow:inset 0.1875rem 0 0 var(--pri)}
+.api{margin-top:auto;padding:0.875rem 0.625rem 0;font-size:0.75rem;color:var(--mute);border-top:0.0625rem solid var(--line)}.api i{display:inline-block;width:0.5rem;height:0.5rem;border-radius:50%;background:var(--c,var(--MEDIUM));margin-right:0.375rem;box-shadow:0 0 0.625rem var(--c)}
+header{position:sticky;top:0;z-index:1000;background:color-mix(in srgb,var(--bg) 75%,transparent);backdrop-filter:blur(0.875rem);border-bottom:0.0625rem solid var(--line);display:flex;align-items:center;gap:0.875rem;padding:0.75rem 2rem}
+.sp{flex:1}.burger{display:none}.av{width:2.5rem;height:2.5rem;border-radius:50%;background:linear-gradient(135deg,var(--pri),var(--pri2));color:#fff;display:grid;place-items:center;font-weight:800}
+.gs{position:relative;flex:1;max-width:32.5rem}.gs input{margin:0;border-radius:6.1875rem;padding:0.6875rem 1.25rem;background:var(--glass)}
+.res{position:absolute;top:100%;left:0;right:0;margin-top:0.5rem;background:var(--card);border:0.0625rem solid var(--line);border-radius:1rem;box-shadow:var(--shadow);overflow:hidden;display:none}.res.open{display:block}.res div{padding:0.6875rem 1rem;cursor:pointer;display:flex;gap:0.75rem;align-items:center}.res div:hover{background:var(--bg)}.res small{color:var(--mute)}
+main{padding:2rem;max-width:93.75rem}.grid{display:grid;gap:1.125rem}.stats{grid-template-columns:repeat(auto-fit,minmax(12.5rem,1fr));margin-bottom:1.25rem}
+.card{background:var(--glass);backdrop-filter:blur(0.875rem);border:0.0625rem solid var(--line);border-radius:1.375rem;padding:1.5rem;box-shadow:var(--shadow);margin-bottom:1.25rem;animation:up .5s both}
+.stat{display:flex;gap:1rem;align-items:center;margin:0}.stat b{display:block;font-size:2.125rem;line-height:1.05;letter-spacing:-.02em}.stat div>span{color:var(--mute);font-size:0.8125rem}.stat .ic{font-size:1.625rem}.stat .ic{background:color-mix(in srgb,var(--c) 18%,transparent)}
+.heroban{border-radius:1.75rem;padding:2.375rem;margin-bottom:1.375rem;background:linear-gradient(135deg,color-mix(in srgb,var(--pri) 80%,#000),color-mix(in srgb,var(--pri2) 65%,#000));color:#fff;position:relative;overflow:hidden;box-shadow:var(--shadow);animation:up .5s both}
+.heroban h1{font-size:2.375rem;margin:0.75rem 0 0.375rem}.heroban p{margin:0 0 1.25rem;opacity:.9;font-size:1.0625rem}.heroban .btn{background:rgba(255,255,255,.16);border:0.0625rem solid rgba(255,255,255,.3);box-shadow:none;margin:0 0.5rem 0.5rem 0}.heroban .btn.pri{background:#fff;color:#0b2033;border-color:#fff}
+.chip{display:inline-block;padding:0.1875rem 0.625rem;margin:0.125rem;border-radius:0.625rem;background:var(--bg);border:0.0625rem solid var(--line);font-size:0.8125rem}.chip.live{background:rgba(34,197,94,.16);color:#4ade80;border-color:rgba(34,197,94,.4);font-weight:700;font-size:0.75rem;border-radius:6.1875rem;padding:0.25rem 0.75rem}
+.bar{display:flex;height:1rem;border-radius:6.1875rem;overflow:hidden;gap:0.1875rem}.bar i{display:block;min-width:0.25rem}.leg{display:flex;gap:1.25rem;flex-wrap:wrap;margin-top:0.875rem;font-size:0.8125rem;color:var(--mute)}.leg b{color:var(--ink)}
+.two{grid-template-columns:1.6fr 1fr}#map{height:30rem;border-radius:1rem;z-index:1}[data-theme=dark] .leaflet-tile{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9)}
+.lake{display:flex;align-items:center;gap:0.75rem;padding:0.6875rem;border-radius:0.75rem;cursor:pointer}.lake:hover{background:color-mix(in srgb,var(--pri) 10%,transparent)}.list{max-height:30rem;overflow:auto}.dot{width:0.625rem;height:0.625rem;border-radius:50%;background:var(--c);box-shadow:0 0 0.625rem var(--c)}
+.pill{padding:0.1875rem 0.6875rem;border-radius:6.1875rem;font-size:0.75rem;font-weight:800;color:#fff;background:var(--c,var(--pri));white-space:nowrap}.lake .pill{margin-left:auto}
+.th{display:flex;gap:1rem;align-items:center;margin-bottom:1rem}.ic{font-size:1.75rem;width:3.5rem;height:3.5rem;border-radius:1rem;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--pri) 16%,transparent)}.th .sub{margin:0}
+.crumb{margin-bottom:0.875rem;color:var(--mute);font-size:0.875rem}.crumb a{color:var(--pri);cursor:pointer;font-weight:700}
+.hubhead{display:flex;gap:1.125rem;align-items:center;margin-bottom:1.625rem;animation:up .5s both}.hubhead h1{font-size:2.125rem}.hubhead p{margin:0;color:var(--mute)}.hubhead .ic{width:4.5rem;height:4.5rem;font-size:2.125rem}.sech{margin:1.75rem 0 0.875rem;font-size:1.125rem}
+.tcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(15.625rem,1fr));gap:1rem;margin-bottom:0.625rem}
+.tc{text-align:left;cursor:pointer;background:var(--glass);backdrop-filter:blur(0.875rem);border:0.0625rem solid var(--line);border-radius:1.375rem;padding:1.375rem;display:flex;flex-direction:column;gap:0.375rem;transition:.2s;animation:up .5s both}
+.tc:hover{transform:translateY(-0.3125rem);border-color:var(--pri);box-shadow:0 1rem 2.75rem color-mix(in srgb,var(--pri) 28%,transparent)}.tc .ic{width:3rem;height:3rem;font-size:1.375rem;margin-bottom:0.5rem}.tc b{font-size:1rem}.tc small{color:var(--mute);font-size:0.8125rem;flex:1}.tc i{font-style:normal;color:var(--pri);font-weight:800;font-size:0.8125rem;margin-top:0.375rem}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(14.375rem,1fr));gap:0 1.125rem}.meta{display:flex;gap:0.75rem;align-items:center;margin-bottom:0.875rem}.meta .btn{margin-left:auto}
+.kv{display:grid;grid-template-columns:minmax(8.125rem,1fr) 1.4fr;gap:0.375rem 1rem;font-size:0.875rem;margin:0.375rem 0}.kv>span{color:var(--mute);text-transform:capitalize}.kv>b{font-weight:600;word-break:break-word}
+.sec{border-left:0.1875rem solid var(--pri);padding-left:0.875rem;margin:0.875rem 0}.sec>h4{margin:0 0 0.25rem;text-transform:capitalize;font-size:0.875rem;color:var(--pri)}
+.tw{overflow:auto;max-height:27.5rem;border:0.0625rem solid var(--line);border-radius:0.875rem}table{border-collapse:collapse;width:100%;font-size:0.8125rem}th,td{padding:0.5625rem 0.75rem;text-align:left;border-bottom:0.0625rem solid var(--line);white-space:nowrap}th{position:sticky;top:0;background:var(--card);color:var(--mute);text-transform:capitalize}
+pre{background:color-mix(in srgb,var(--bg) 70%,transparent);padding:0.875rem;border-radius:0.875rem;overflow:auto;font-size:0.75rem;max-height:27.5rem;margin:0}
+.ring{--p:0;width:9.375rem;height:9.375rem;border-radius:50%;background:conic-gradient(var(--c) calc(var(--p)*1%),var(--line) 0);display:grid;place-items:center;margin:0 auto 0.875rem;filter:drop-shadow(0 0 0.875rem var(--c))}.ring div{width:7.25rem;height:7.25rem;border-radius:50%;background:var(--card);display:grid;place-items:center;text-align:center;font-size:1.875rem;font-weight:800;line-height:1.1}.ring small{display:block;font-size:0.75rem;color:var(--c)}
+.bars{display:flex;align-items:flex-end;gap:0.75rem;height:13.125rem;margin:1.625rem 0 2.375rem}.bars div{flex:1;border-radius:0.625rem 0.625rem 0 0;background:linear-gradient(var(--pri),var(--pri2));position:relative}.bars em{position:absolute;top:-1.25rem;left:0;right:0;text-align:center;font-size:0.75rem;font-style:normal}.bars u{position:absolute;bottom:-1.375rem;left:0;right:0;text-align:center;font-size:0.75rem;color:var(--mute);text-decoration:none}
+.modal{position:fixed;inset:0;background:rgba(3,10,18,.65);backdrop-filter:blur(0.25rem);z-index:2000;display:grid;place-items:center;padding:1.25rem}.modal .card{max-width:51.25rem;width:100%;max-height:88vh;overflow:auto;margin:0;background:var(--card)}
+.skel{color:var(--mute);padding:1.75rem;text-align:center}.spin{display:inline-block;width:0.875rem;height:0.875rem;border:0.125rem solid var(--line);border-top-color:var(--pri);border-radius:50%;animation:s .7s linear infinite;vertical-align:-0.125rem}@keyframes s{to{transform:rotate(360deg)}}
+.toast{position:fixed;bottom:1.5rem;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:0.8125rem 1.375rem;border-radius:0.875rem;z-index:3000;font-weight:600;box-shadow:var(--shadow)}
+.bell{position:relative}.bell b{position:absolute;top:-0.3125rem;right:-0.3125rem;background:var(--CRITICAL);color:#fff;font-size:0.6875rem;min-width:1.125rem;height:1.125rem;border-radius:0.5625rem;place-items:center;padding:0 0.25rem;animation:pl 1.6s infinite}@keyframes pl{50%{transform:scale(1.18)}}
+.bp{position:absolute;right:1.5rem;top:100%;margin-top:0.5rem;width:24.375rem;max-width:calc(100vw - 2rem);z-index:1200;background:var(--card);border:0.0625rem solid var(--line);border-radius:1.125rem;box-shadow:var(--shadow);display:none;max-height:75vh;overflow:auto}.bp.open{display:block}
+.bph{display:flex;justify-content:space-between;padding:0.875rem 1rem;border-bottom:0.0625rem solid var(--line)}.ni{display:flex;gap:0.625rem;padding:0.75rem 1rem;border-bottom:0.0625rem solid var(--line);font-size:0.875rem}.ni.new{background:color-mix(in srgb,var(--c) 9%,transparent)}.ni small{color:var(--mute)}
+.roles{display:grid;grid-template-columns:1fr 1fr;gap:0.625rem;margin-bottom:1.125rem}.roles button{cursor:pointer;text-align:left;padding:0.875rem;border-radius:1rem;border:0.0625rem solid var(--line);background:transparent}.roles button.on{border-color:var(--pri);background:color-mix(in srgb,var(--pri) 14%,transparent);box-shadow:0 0 0 0.0625rem var(--pri)}.roles b{display:block}.roles small{color:var(--mute);font-size:0.75rem}
+.status{display:flex;gap:1.5rem;align-items:center;padding:2rem;border-radius:1.625rem;margin-bottom:0.5rem;background:linear-gradient(135deg,color-mix(in srgb,var(--c) 30%,var(--card)),var(--card));border:0.0625rem solid var(--c);box-shadow:0 0.625rem 2.5rem color-mix(in srgb,var(--c) 25%,transparent);animation:up .5s both}.status .big{font-size:4rem}.status h1{margin:0;font-size:2rem}.status p{margin:0.25rem 0 0;color:var(--mute)}.status small{color:var(--mute);font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.drop{border:0.125rem dashed var(--line);border-radius:1.125rem;padding:1.625rem;text-align:center;cursor:pointer;transition:.2s;margin-bottom:1rem}.drop:hover{border-color:var(--pri);background:color-mix(in srgb,var(--pri) 6%,transparent)}.drop img{max-width:100%;max-height:18.75rem;border-radius:0.75rem}.drop small{color:var(--mute)}
+.icard{display:grid;grid-template-columns:16.25rem 1fr;gap:1.25rem}.icard img{width:100%;height:12.5rem;object-fit:cover;border-radius:0.875rem;background:var(--bg)}.icard details summary::-webkit-details-marker{display:none}
+.cr{display:flex;gap:0.625rem;padding:0.4375rem 0;border-bottom:0.0625rem solid var(--line);font-size:0.875rem;align-items:flex-start}.cr>b{flex:none;width:1.5rem}
+.rb{background:color-mix(in srgb,var(--pri) 20%,transparent);color:var(--pri)}
+.steps{display:flex;align-items:center;gap:0.625rem;margin-bottom:1.25rem;flex-wrap:wrap}.step{display:flex;align-items:center;gap:0.625rem;padding:0.625rem 1.125rem;border-radius:6.1875rem;border:0.0625rem solid var(--line);background:var(--glass);cursor:pointer;font-weight:700;color:var(--mute);transition:.2s}.step b{width:1.625rem;height:1.625rem;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 22%,transparent);color:var(--c);font-size:0.8125rem}.step:hover{color:var(--ink)}.step.on{color:var(--ink);border-color:var(--c);box-shadow:0 0 0 0.0625rem var(--c),0 0.5rem 1.5rem color-mix(in srgb,var(--c) 30%,transparent)}.arr{color:var(--mute);font-style:normal}
+.phase{display:flex;gap:1.375rem;align-items:center;border-radius:1.75rem;padding:2rem;margin-bottom:0.5rem;position:relative;overflow:hidden;color:#fff;background:linear-gradient(135deg,color-mix(in srgb,var(--c) 80%,#000),color-mix(in srgb,var(--c) 40%,#000));box-shadow:0 0.625rem 2.5rem color-mix(in srgb,var(--c) 30%,transparent);animation:up .5s both}.phase h1{margin:0;font-size:2.125rem}.phase p{margin:0.25rem 0 0;opacity:.92;max-width:45rem}.phase .ic{width:4.75rem;height:4.75rem;font-size:2.375rem;background:rgba(255,255,255,.18)}
+@media(max-width:900px){.phase{flex-direction:column;text-align:center;padding:24px}.step{padding:8px 12px;font-size:13px}.icard{grid-template-columns:1fr}.rb{display:none}.status{flex-direction:column;text-align:center;padding:24px}.auth{grid-template-columns:1fr}.hero{display:none}.two{grid-template-columns:1fr}.layout{grid-template-columns:1fr}aside{position:fixed;width:280px;left:-300px;transition:.2s;background:var(--card)}aside.open{left:0;box-shadow:var(--shadow)}.burger{display:block}header .un,.sw{display:none}header{padding:10px 14px}main{padding:16px}.heroban{padding:24px}.heroban h1{font-size:28px}.bp{right:8px}}
+</style>
+</head>
+<body><div id="app"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const API = location.pathname.startsWith("/app") ? location.origin : (localStorage.glofApi || "http://127.0.0.1:8000");
+const $ = s => document.querySelector(s), app = $("#app"), H = document.documentElement;
+let user, lakes = [], mode = "login", portal = "citizen", map, cur = "dash";
+const RC = { CRITICAL: "#e5383b", HIGH: "#f77f00", MEDIUM: "#e0a800", LOW: "#2a9d5c" }, ALIAS = { VERY_HIGH: "CRITICAL", MODERATE: "MEDIUM", SAFE: "LOW", SEVERE: "CRITICAL" };
+const lvl = s => { s = String(s).toUpperCase(); return RC[ALIAS[s] || s] ? ALIAS[s] || s : null; };
+const col = l => `var(--${lvl(l) || "LOW"})`;
+const esc = s => String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+
+// ---------- themes: light/dark mode + 4 accent palettes ----------
+const ACC = { ocean: ["#0e7fb8", "#16b3a6"], aurora: ["#10b981", "#06b6d4"], sunset: ["#ea580c", "#ec4899"], violet: ["#7c3aed", "#06b6d4"] };
+function setTheme(t, a) { t = t || H.dataset.theme; a = a || H.dataset.accent; H.dataset.theme = t; H.dataset.accent = a; localStorage.glofTheme = t; localStorage.glofAccent = a;
+  document.querySelectorAll(".tt").forEach(b => b.textContent = t === "dark" ? "☀️" : "🌙"); document.querySelectorAll(".sw i").forEach(i => i.classList.toggle("on", i.dataset.a === a)); }
+const toggleTheme = () => setTheme(H.dataset.theme === "dark" ? "light" : "dark");
+const ctrl = () => `<div class="sw">${Object.entries(ACC).map(([k, [a, b]]) => `<i data-a="${k}" title="${k}" style="--a:${a};--b:${b}" onclick="setTheme(0,'${k}')"></i>`).join("")}</div><button class="tg tt" onclick="toggleTheme()" title="Light / dark">🌙</button>`;
+setTheme(localStorage.glofTheme || "dark", localStorage.glofAccent || "ocean");
+
+// ---------- api ----------
+async function api(path, o = {}) {
+  const r = await fetch(API + path, { ...o, headers: { "Content-Type": "application/json", ...(localStorage.glofToken ? { Authorization: "Bearer " + localStorage.glofToken } : {}) } });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(Array.isArray(d.detail) ? d.detail.map(x => x.loc.slice(1).join(".") + ": " + x.msg).join("; ") : d.detail || "Request failed (" + r.status + ")");
+  return d;
+}
+const toast = m => { const t = document.createElement("div"); t.className = "toast"; t.textContent = m; document.body.append(t); setTimeout(() => t.remove(), 3200); };
+
+// ---------- generic result renderer (works for every endpoint) ----------
+const fmt = v => typeof v === "number" ? (Number.isInteger(v) ? v : +v.toFixed(4)) : v;
+function R(v) {
+  if (v === null || v === undefined || v === "") return "—";
+  if (typeof v === "boolean") return v ? "✅ Yes" : "❌ No";
+  if (typeof v !== "object") {
+    const s = String(v), l = lvl(s);
+    if (l) return `<span class="pill" style="--c:${col(l)}">${esc(s)}</span>`;
+    if (/UNAVAILABLE|FALLBACK|ERROR/.test(s) && s.length < 40) return `<span class="pill" style="--c:var(--MEDIUM)">${esc(s)}</span>`;
+    return s.length > 90 || s.includes("\n") ? `<pre>${esc(s)}</pre>` : esc(fmt(v));
+  }
+  if (Array.isArray(v)) {
+    if (!v.length) return "—";
+    if (typeof v[0] !== "object") return v.map(x => `<span class="chip">${esc(fmt(x))}</span>`).join("");
+    const cols = [...new Set(v.slice(0, 8).flatMap(o => Object.keys(o).filter(k => typeof o[k] !== "object")))].slice(0, 12);
+    return cols.length ? `<div class="tw"><table><tr>${cols.map(c => `<th>${c.replace(/_/g, " ")}</th>`).join("")}</tr>${v.slice(0, 200).map(o => `<tr>${cols.map(c => `<td>${R(o[c])}</td>`).join("")}</tr>`).join("")}</table></div>` : `<pre>${esc(JSON.stringify(v, null, 1))}</pre>`;
+  }
+  const prim = Object.entries(v).filter(([, x]) => typeof x !== "object" || x === null), nest = Object.entries(v).filter(([, x]) => x && typeof x === "object");
+  return (prim.length ? `<div class="kv">${prim.map(([k, x]) => `<span>${k.replace(/_/g, " ")}</span><b>${R(x)}</b>`).join("")}</div>` : "") +
+    nest.map(([k, x]) => `<div class="sec"><h4>${k.replace(/_/g, " ")}</h4>${R(x)}</div>`).join("");
+}
+const ring = (s, l, max = 100) => `<div class="ring" style="--c:${col(l)};--p:${Math.min(100, s / max * 100)}"><div><span>${Math.round(s)}<small>${l}</small></span></div></div>`;
+function extra(d) {
+  let h = "";
+  if (d && typeof d.risk_score === "number" && d.risk_level) h += ring(d.risk_score, String(d.risk_level).toUpperCase(), d.risk_score > 20 ? 100 : 12);
+  if (d && d.historical_years) { const ys = [...d.historical_years, d.target_year], as = [...d.historical_area_km2, d.projected_area_km2], mx = Math.max(...as, d.projected_area_upper_km2 || 0);
+    h += `<div class="bars">${ys.map((y, i) => `<div style="height:${as[i] / mx * 100}%;${i == ys.length - 1 ? "opacity:.6" : ""}"><em>${fmt(as[i])}</em><u>${y}</u></div>`).join("")}</div>`; }
+  return h;
+}
+
+// ---------- tool registry: every backend endpoint ----------
+const LK = ["lake_id", "Lake", "@lake"], RL = ["risk_level", "Risk level", ["HIGH", "CRITICAL", "MEDIUM", "LOW"]], LAT = ["latitude", "Latitude", "@lat"], LON = ["longitude", "Longitude", "@lon"], CL = "Claim to verify";
+const L1 = (t, p, d) => ({ t, p, d, f: [LK] });
+const NAV = [
+  ["🏔", "Core platform", [
+    { t: "Lakes registry", p: "/lakes", d: "All glacial lakes stored in the database." },
+    { t: "Register a lake", m: "POST", p: "/lakes", j: 1, d: "Add a new glacial lake to monitoring.", f: [["name", "Lake name", "New Glacial Lake"], LAT, LON, ["area_km2", "Area (km²)", 1.2], ["water_level_m", "Water level (m)", 55], ["risk_level", "Initial risk", ["Low", "Medium", "High", "Critical"]]] },
+    { t: "Risk score model", m: "POST", p: "/risk-score", j: 1, d: "Explainable rule-weighted GLOF risk score.", f: [["water_level", "Water level (m)", 62], ["lake_area", "Lake area (km²)", 4.5], ["seismic_value", "Seismic (0–5)", 2], ["water_level_change", "Water change (m)", 1.2]] },
+    { t: "Live sensors", p: "/sensors", d: "Current (simulated) gauge snapshot." },
+    { t: "Sensor risk engine", p: "/risk", d: "Risk computed from the live sensor snapshot." },
+    { t: "Sensor flow pipeline", p: "/sensor-flow", d: "Sensor → anomaly → risk pipeline." },
+    { t: "Anomaly detector", m: "POST", p: "/sensor/anomaly", d: "Detect abnormal water/seismic behaviour.", f: [["water_level", "Water level (m)", 62], ["previous_water_level", "Previous level (m)", 60], ["seismic_value", "Seismic", 3]] },
+    { t: "Save sensor reading", m: "POST", p: "/sensor/reading", d: "Store a reading for a lake.", f: [["lake_id", "Lake", "@lake"], ["water_level", "Water level (m)", 62], ["seismic_value", "Seismic", 2]] },
+    { t: "Flood simulator", p: "/simulate", d: "Quick what-if flood impact.", f: [["water_level_increase", "Water rise (m)", 2], ["population", "Population", 10000]] },
+    { t: "Evacuation plan", p: "/evacuation", d: "Evacuation guidance and alert for current risk." },
+    { t: "Historical trend", p: "/historical", d: "Historical lake trend data." },
+    { t: "Claim verifier", p: "/verify", d: "Check a disaster claim.", f: [["claim", CL, "The glacial lake dam has already burst"]] }]],
+  ["🛰", "Satellite", [
+    { t: "All observations", p: "/satellite/observations", d: "Latest satellite observations for all lakes." },
+    L1("Lake observation", "/satellite/observations/{lake_id}", "Latest scene for one lake."),
+    L1("Lake surface area", "/satellite/area/{lake_id}", "NDWI-based area measurement."),
+    L1("Area history", "/satellite/history/{lake_id}", "Multi-date lake area history."),
+    L1("NDWI analysis", "/satellite/ndwi/{lake_id}", "Water index analysis.")]],
+  ["🌊", "Flood & impact", [
+    { t: "Flood prediction", p: "/flood/{lake_id}", d: "Flood depth/reach if the lake rises.", f: [LK, ["increase_m", "Water rise (m)", 5], ["population", "Population", 10000]] },
+    { t: "DEM inundation", p: "/dem/inundation", d: "Terrain-based inundation from elevation tiles.", f: [LAT, LON, ["water_level_increase_m", "Water rise (m)", 3]] },
+    { t: "Population impact", p: "/population/{lake_id}", d: "Exposed population (WorldPop or fallback).", f: [LK, ["inundation_area_km2", "Inundation area (km²)", 2]] },
+    { t: "Combined risk", p: "/combined-risk/{lake_id}", d: "Fuses sensors, satellite and terrain. Blank = auto.", f: [LK, ["water_level_m", "Water level (m)", ""], ["water_change_m", "Water change (m)", ""], ["seismic_activity", "Seismic", ""], ["anomaly", "Anomaly detected", false], ["satellite_change_percent", "Satellite change %", 0], ["population", "Population", 10000]] },
+    { t: "Damage assessment", p: "/damage/assess/{lake_id}", d: "Post-event satellite damage estimate.", f: [LK, ["event_date", "Event date (optional, YYYY-MM-DD)", ""]] }]],
+  ["⚠️", "Advanced hazards", [
+    L1("River level", "/advanced-hazard/river-level/{lake_id}", "Downstream river level (simulated)."),
+    L1("Cascade hazard", "/advanced-hazard/cascade/{lake_id}", "Landslide / cascading hazard chain."),
+    L1("Infrastructure risk", "/advanced-hazard/infrastructure/{lake_id}", "Bridges, roads and power exposure."),
+    L1("District risk", "/advanced-hazard/district-risk/{lake_id}", "Per-district risk ranking."),
+    L1("Unified warning", "/advanced-hazard/warning/{lake_id}", "Single combined warning.")]],
+  ["🚨", "Response & recovery", [
+    { t: "Alerts", p: "/alerts/{lake_id}", d: "Generate and dispatch an alert.", f: [LK, RL] },
+    { t: "Evacuation route", p: "/route/{lake_id}", d: "Optimised evacuation route and shelters.", f: [LK, RL] },
+    { t: "Recovery incident", p: "/recovery/incident", d: "Open a recovery incident.", f: [LK, ["affected_population", "Affected population", 5000], ["damage_level", "Damage level", ["HIGH", "CRITICAL", "MEDIUM", "LOW"]]] },
+    { t: "Recovery status", p: "/recovery/status", d: "Track disaster → recovery stage.", f: [["stage", "Stage", ["DISASTER", "RESCUE", "RELIEF", "RECOVERY"]], ["affected_population", "Affected", 5000], ["rescued_people", "Rescued", 1200], ["relief_packages", "Relief packages", 800]] },
+    { t: "Misinformation check", p: "/misinformation/verify", d: "Rule-based rumour verification.", f: [["claim", CL, "Dam has burst, evacuate everything now"]] }]],
+  ["🌡", "Climate · Module 9", [
+    { t: "Climate trend", p: "/climate/trend", d: "Regional warming and retreat trend." },
+    { t: "Growth forecast", p: "/module9/project-growth-default", d: "Lake growth projection with confidence band.", f: [["target_year", "Target year", 2035]] },
+    { t: "Custom projection", m: "POST", p: "/module9/project-growth", j: 1, d: "Project your own area time series.", f: [["years", "Years (comma separated)", "~2020,2021,2022,2023,2024"], ["lake_area_km2", "Areas km² (comma separated)", "~3.9,4.1,4.5,4.9,5.4"], ["target_year", "Target year", 2035]] }]],
+  ["🧪", "Modules 1–3 · Hazard science", [
+    L1("M1 · Bathymetry & volume", "/module1/bathymetry/{lake_id}", "Estimated depth and volume."),
+    L1("M1 · Cloud-free composite", "/module1/cloud-composite/{lake_id}", "Best multi-temporal scenes."),
+    { t: "M2 · Slope instability", p: "/module2/slope-instability/{lake_id}", d: "DEM slope susceptibility.", f: [LK, ["radius_km", "Radius (km)", 5]] },
+    { t: "M2 · Debris-flow runout", p: "/module2/debris-flow-runout", d: "Runout distance estimate.", f: [["volume_m3", "Volume (m³)", 500000], ["elevation_drop_m", "Elevation drop (m)", 800]] },
+    { t: "M3 · River discharge", p: "/module3/discharge", d: "Manning's equation discharge.", f: [LAT, LON, ["river_width_m", "River width m (optional)", ""], ["flow_depth_m", "Flow depth m (optional)", ""]] },
+    { t: "M3 · Upstream release check", m: "POST", p: "/module3/upstream-release-check", j: 1, d: "Z-score spike detection.", f: [["readings_m3s", "Discharge readings m³/s (comma separated)", "~120,118,125,122,119,480"]] }]],
+  ["📡", "Modules 4–6 · Decision & field", [
+    { t: "M4 · Bayesian alarm check", m: "POST", p: "/module4/verify-alarm", j: 1, w: "evidence", d: "Fuse evidence to confirm or reject an alarm.", f: [["sensor_anomaly", "Sensor anomaly", true], ["seismic_spike", "Seismic spike", false], ["satellite_area_change", "Satellite area change", true], ["severe_weather", "Severe weather", false], ["crowd_report", "Crowd report", false]] },
+    { t: "M4 · CAP alert (XML)", p: "/module4/cap-alert/{lake_id}", d: "OASIS CAP v1.2 alert.", f: [LK, RL] },
+    { t: "M5 · Submit crowd report", m: "POST", p: "/module5/crowd-report", j: 1, d: "NLP-classified hazard report.", f: [["message", "What do you see?", "Large crack and muddy water near the moraine"], LAT, LON, ["has_photo", "Includes photo", false]] },
+    { t: "M5 · Crowd reports", p: "/module5/crowd-reports", d: "Stored GPS-tagged reports.", f: [["limit", "Limit", 50]] },
+    { t: "M5 · Siren trigger", m: "POST", p: "/module5/siren-trigger", j: 1, d: "Dispatch satellite/LoRa siren.", f: [["lake_name", "Lake", "Sample Lake"], ["risk_level", "Risk", ["HIGH", "CRITICAL", "MEDIUM", "LOW"]], ["target_zone", "Target zone", "Zone A - Riverside"]] },
+    { t: "M6 · Structural vulnerability", p: "/module6/analyze-default/{lake_id}", d: "Which structures fail under flood drag.", f: [LK, ["flow_velocity_m_s", "Flow velocity (m/s)", 3]] },
+    { t: "M6 · Custom structures", m: "POST", p: "/module6/analyze", j: 1, d: "Analyse your own structure list (JSON).", f: [LK, ["structures", "Structures JSON", '#[{"name":"School","type":"residential_building","distance_km":4,"elevation_drop_m":50}]'], ["flow_velocity_m_s", "Flow velocity (m/s)", 3]] }]],
+  ["🏗", "Modules 7–8 · Aftermath", [
+    { t: "M7 · Turbidity (NDTI)", p: "/module7/turbidity", d: "Sediment turbidity from Sentinel-2.", f: [LAT, LON] },
+    { t: "M7 · Sediment lead time", p: "/module7/sediment-lead-time", d: "When the sediment plume arrives.", f: [["distance_km", "Distance (km)", 12], ["flow_velocity_m_s", "Velocity (m/s)", 3], ["turbidity_level", "Turbidity", ["HIGH", "VERY_HIGH", "MODERATE", "LOW"]]] },
+    { t: "M8 · Damage proxy map", p: "/module8/damage-proxy-map", d: "Pre/post-event change detection.", f: [LAT, LON, ["pre_event_area_km2", "Pre-event area (km²)", 5.2], ["post_event_area_km2", "Post-event area (km²)", 3.8]] },
+    { t: "M8 · Route re-planning", m: "POST", p: "/module8/route-replan", j: 1, d: "Reroute around blocked points (needs internet).", x: v => { const { blocked, ...r } = v; return { ...r, blocked_points: blocked ? blocked.split(";").map(s => { const [a, b] = s.split(","); return { latitude: +a, longitude: +b }; }) : [] }; },
+      f: [["start_lat", "Start lat", 30.73], ["start_lon", "Start lon", 79.07], ["end_lat", "End lat", 30.4], ["end_lon", "End lon", 79.3], ["blocked", "Blocked points (lat,lon;lat,lon)", ""]] }]]
+];
+const ALL = []; NAV.forEach(([ic, g, items], gi) => items.forEach(it => ALL.push({ ...it, ic, g, gi })));
+const SP = { "@alerts": ["🔔", "Alert Center", "Send alerts, auto-scan all lakes and manage recipients.", "alertCenter()"], "@inc": ["📸", "Incident Reports", "Citizen photos, auto-verified — verify, reject or alert.", "incidents()"] };
+const PH = [
+  ["🛡", "Pre-Disaster", "Prevention & preparedness — know the risk, model the flood and plan before anything happens.", [
+    ["🏔", "Lake inventory", ["Lakes registry", "Register a lake", "Historical trend"]],
+    ["🛰", "Satellite monitoring", ["All observations", "Lake observation", "Lake surface area", "Area history", "NDWI analysis"]],
+    ["🎯", "Risk assessment", ["Risk score model", "Combined risk", "M1 · Bathymetry & volume", "M1 · Cloud-free composite", "M2 · Slope instability", "M2 · Debris-flow runout"]],
+    ["🏘", "Exposure & vulnerability", ["Population impact", "Infrastructure risk", "District risk", "M6 · Structural vulnerability", "M6 · Custom structures"]],
+    ["🌡", "Climate & forecasting", ["Climate trend", "Growth forecast", "Custom projection"]],
+    ["🧭", "Flood modelling & evacuation planning", ["Flood simulator", "Flood prediction", "DEM inundation", "Evacuation plan", "Evacuation route"]]], "var(--pri)"],
+  ["⚡", "Present (Live)", "Live monitoring & emergency response — detect, decide and warn while the event unfolds.", [
+    ["🎛", "Command centre", ["@alerts", "@inc"]],
+    ["📡", "Live monitoring", ["Live sensors", "Sensor risk engine", "Sensor flow pipeline", "Anomaly detector", "Save sensor reading", "River level", "Cascade hazard", "M3 · River discharge", "M3 · Upstream release check"]],
+    ["🧠", "Decision support", ["M4 · Bayesian alarm check", "Unified warning", "Claim verifier", "Misinformation check"]],
+    ["🚨", "Warnings & dispatch", ["Alerts", "M4 · CAP alert (XML)", "M5 · Siren trigger", "Evacuation route"]],
+    ["👥", "Crowd intelligence", ["M5 · Submit crowd report", "M5 · Crowd reports"]]], "var(--HIGH)"],
+  ["🛠", "Post-Disaster", "Damage assessment & recovery — measure the impact, reroute, rebuild and learn.", [
+    ["🛰", "Damage assessment", ["Damage assessment", "M8 · Damage proxy map", "M7 · Turbidity (NDTI)", "M7 · Sediment lead time"]],
+    ["🏗", "Recovery management", ["Recovery incident", "Recovery status", "M8 · Route re-planning"]],
+    ["📊", "Review & learning", ["Historical trend", "Area history", "Population impact"]]], "var(--LOW)"]
+];
+const setNav = k => { document.querySelectorAll(".nv").forEach(b => b.classList.toggle("on", b.dataset.i === k)); scrollTo(0, 0); };
+const crumb = (n, t) => `<div class="crumb"><a onclick="hub(${n})">← ${PH[n][1]}</a> / ${t}</div>`;
+function hub(n) {
+  cur = "h" + n; setNav(cur); const [ic, t, d, secs, c] = PH[n];
+  const card = (x, sic) => { if (SP[x]) return `<button class="tc" onclick="${SP[x][3]}"><span class="ic">${SP[x][0]}</span><b>${SP[x][1]}</b><small>${SP[x][2]}</small><i>Open →</i></button>`;
+    const i = ALL.findIndex(a => a.t === x); return `<button class="tc" onclick="tool(${i},${n})"><span class="ic">${sic}</span><b>${x}</b><small>${ALL[i].d}</small><i>Open →</i></button>`; };
+  $("#main").innerHTML = `<div class="steps">${PH.map((p, i) => `<button class="step ${i === n ? "on" : ""}" style="--c:${p[4]}" onclick="hub(${i})"><b>${i + 1}</b>${p[1]}</button>`).join('<i class="arr">→</i>')}</div>
+  <section class="phase" style="--c:${c}"><span class="ic">${ic}</span><div><h1>${t}</h1><p>${d}</p></div></section>` +
+    secs.map(([sic, st, ts]) => `<h3 class="sech">${sic} ${st}</h3><div class="tcs">${ts.map(x => card(x, sic)).join("")}</div>`).join("");
+}
+
+// ---------- tool page ----------
+function fld([k, l, d]) {
+  const id = "f_" + k; let v = d;
+  if (d === "@lake") return `<div><label>${l}</label><select id="${id}">${lakes.map(x => `<option value="${x.id}">${x.id} · ${esc(x.name)}</option>`).join("")}</select></div>`;
+  if (d === "@lat") v = lakes[0]?.latitude ?? 30.7; if (d === "@lon") v = lakes[0]?.longitude ?? 79.1;
+  if (Array.isArray(d)) return `<div><label>${l}</label><select id="${id}">${d.map(o => `<option>${o}</option>`).join("")}</select></div>`;
+  if (typeof d === "boolean") return `<label class="chk"><input type="checkbox" id="${id}" ${d ? "checked" : ""}>${l}</label>`;
+  if (typeof d === "string" && d[0] === "#") return `<div style="grid-column:1/-1"><label>${l}</label><textarea id="${id}">${esc(d.slice(1))}</textarea></div>`;
+  return `<div><label>${l}</label><input id="${id}" ${typeof v === "number" ? 'type="number" step="any"' : ""} value="${esc(String(v).replace(/^~/, ""))}"></div>`;
+}
+function val([k, , d]) {
+  const e = $("#f_" + k);
+  if (typeof d === "boolean") return e.checked;
+  if (typeof d === "string" && d[0] === "#") return JSON.parse(e.value);
+  if (typeof d === "string" && d[0] === "~") return e.value.split(",").map(Number).filter(x => !isNaN(x));
+  return typeof d === "number" || ["@lake", "@lat", "@lon"].includes(d) ? +e.value : e.value.trim();
+}
+function tool(i, hb) {
+  const it = ALL[i], f = it.f || []; if (hb === undefined) hb = Math.max(0, PH.findIndex(p => p[3].some(x => x[2].includes(it.t)))); cur = i; setNav("h" + hb);
+  $("#main").innerHTML = `${crumb(hb, it.t)}<div class="card"><div class="th"><span class="ic">${it.ic}</span><div><h2>${it.t}</h2><p class="sub">${it.d}</p><code>${it.m || "GET"} ${it.p}</code></div></div>
+  ${f.length ? `<div class="form">${f.map(fld).join("")}</div>` : ""}<button class="btn" id="run">▶ Run</button></div><div id="out"></div>`;
+  $("#run").onclick = () => run(it); if (!f.length) run(it);
+}
+async function run(it) {
+  const out = $("#out"), b = $("#run"), t0 = performance.now(); b.disabled = true; out.innerHTML = `<div class="card skel"><span class="spin"></span> Running…</div>`;
+  try {
+    const vals = {}; for (const f of it.f || []) vals[f[0]] = val(f);
+    const path = it.p.replace(/\{(\w+)\}/g, (_, k) => vals[k]); let o = { method: it.m || "GET" };
+    if (it.j) o.body = JSON.stringify(it.w ? { [it.w]: vals } : it.x ? it.x(vals) : vals);
+    else { const q = new URLSearchParams(Object.entries(vals).filter(([k, v]) => !it.p.includes("{" + k + "}") && v !== "" && !Array.isArray(v))).toString(); if (q) o.path = "?" + q; }
+    const d = await api(path + (o.path || ""), o); let raw = false;
+    out.innerHTML = `<div class="card"><div class="meta"><span class="pill" style="--c:var(--LOW)">200 OK</span><small>${((performance.now() - t0) / 1000).toFixed(1)}s</small><button class="btn ghost sm" id="rw">{ } Raw JSON</button></div>${extra(d)}<div id="rv">${R(d)}</div></div>`;
+    $("#rw").onclick = () => { raw = !raw; $("#rv").innerHTML = raw ? `<pre>${esc(JSON.stringify(d, null, 2))}</pre>` : R(d); };
+    if (it.p === "/lakes" && it.m === "POST") { lakes = await api("/lakes"); toast("Lake added ✔"); }
+  } catch (e) { out.innerHTML = `<div class="card"><span class="pill" style="--c:var(--CRITICAL)">Error</span><p>${esc(e.message)}</p></div>`; }
+  b.disabled = false;
+}
+
+// ---------- overview dashboard ----------
+async function dash() {
+  cur = "dash"; setNav("dash"); const m = $("#main"); m.innerHTML = `<div class="skel"><span class="spin"></span> Loading lake intelligence…</div>`;
+  let d; try { d = await api("/risk-summary"); } catch (e) { return m.innerHTML = `<div class="card skel">Could not load data: ${esc(e.message)}</div>`; }
+  const h = new Date().getHours(), gr = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+  const st = [["🏔", "Monitored lakes", d.total_lakes, "var(--pri)"], ["🚨", "Critical", d.critical, "var(--CRITICAL)"], ["⚠️", "High risk", d.high, "var(--HIGH)"], ["👀", "Medium", d.medium, "var(--MEDIUM)"], ["✅", "Low", d.low, "var(--LOW)"]];
+  const qa = [["📣 Send an alert", "@alerts", 1], ["🌊 Predict a flood", "Flood prediction"], ["🗺 DEM inundation", "DEM inundation"], ["📈 Growth forecast", "Growth forecast"]];
+  m.innerHTML = `<section class="heroban"><i class="orb o1"></i><i class="orb o2"></i><span class="chip live">● LIVE · simulated monitoring</span><h1>${gr}, ${esc(user.name.split(" ")[0])} 👋</h1><p>${d.total_lakes} glacial lakes under watch — ${d.critical} critical and ${d.high} high-risk right now.</p>${qa.map(([t, k, p]) => `<button class="btn ${p ? "pri" : ""}" data-k="${k}">${t}</button>`).join("")}</section>
+  <div class="grid stats">${st.map(([i, l, v, c]) => `<div class="card stat" style="--c:${c}"><span class="ic">${i}</span><div><b data-n="${v}">0</b><span>${l}</span></div></div>`).join("")}</div>
+  <div class="card"><h3>Risk distribution</h3><div class="bar">${["CRITICAL", "HIGH", "MEDIUM", "LOW"].map(l => `<i style="flex:${d[l.toLowerCase()] || 0};background:var(--${l})"></i>`).join("")}</div><div class="leg">${["CRITICAL", "HIGH", "MEDIUM", "LOW"].map(l => `<span><b style="color:var(--${l})">●</b> ${l} <b>${d[l.toLowerCase()]}</b></span>`).join("")}</div></div>
+  <div class="grid two"><div class="card"><h3>Lake map</h3><div id="map"></div></div><div class="card"><h3>Top lakes by risk</h3><div class="list">${[...d.lakes].sort((a, b) => b.risk_score - a.risk_score).slice(0, 30).map(l => `<div class="lake" style="--c:${col(l.risk_level)}" data-id="${l.id}"><span class="dot"></span><div><b>${esc(l.name)}</b><br><small style="color:var(--mute)">${l.area_km2} km² · ${l.water_level_m} m</small></div><span class="pill">${l.risk_level}</span></div>`).join("")}</div></div></div>
+  <div class="card"><h3>📸 Latest citizen incident reports</h3><div id="cr"><span class="spin"></span></div></div><h3 class="sech">Explore by disaster phase</h3><div class="tcs">${PH.map(([ic, t, ds, secs], n) => `<button class="tc" onclick="hub(${n})"><span class="ic">${ic}</span><b>${t}</b><small>${ds}</small><i>${new Set(secs.flatMap(x => x[2])).size} modules →</i></button>`).join("")}</div>`;
+  m.querySelectorAll("[data-n]").forEach(e => { const n = +e.dataset.n; let t0; const f = ts => { t0 = t0 || ts; const p = Math.min(1, (ts - t0) / 800); e.textContent = Math.round(n * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(f); }; requestAnimationFrame(f); });
+  api("/incidents?limit=4").then(r => $("#cr").innerHTML = r.items.length ? r.items.map(i => `<div class="cr"><span class="pill" style="--c:${col(VC[i.verdict])}">${i.trust_score}</span><div><b style="width:auto">${esc(i.lake_name || "—")}</b> · ${esc(i.message.slice(0, 80))}<br><small style="color:var(--mute)">${ago(i.submitted_at)} · ${VT[i.verdict]} · ${i.status}</small></div></div>`).join("") + `<button class="btn sm" style="margin-top:12px" onclick="incidents()">Open Incident Reports (${r.pending} pending)</button>` : "No citizen incident reports yet.").catch(() => $("#cr") && ($("#cr").textContent = "Reports unavailable."));
+  m.querySelectorAll("[data-k]").forEach(b => b.onclick = () => b.dataset.k === "@alerts" ? openAlerts() : tool(ALL.findIndex(a => a.t === b.dataset.k)));
+  if (typeof L === "undefined") return $("#map").innerHTML = '<div class="skel">Map library could not load (check internet).</div>';
+  map = L.map("map").setView([30.5, 82], 5); L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap" }).addTo(map);
+  const pts = d.lakes.map(l => L.circleMarker([l.latitude, l.longitude], { radius: 7, color: "#fff", weight: 1.5, fillColor: RC[l.risk_level] || "#888", fillOpacity: .9 }).addTo(map).bindTooltip(l.name).on("click", () => detail(l.id)));
+  if (pts.length) map.fitBounds(L.featureGroup(pts).getBounds().pad(.2));
+  m.querySelectorAll(".lake").forEach(e => e.onclick = () => detail(+e.dataset.id));
+}
+async function detail(id) {
+  const o = document.createElement("div"); o.className = "modal"; o.onclick = e => e.target === o && o.remove();
+  o.innerHTML = `<div class="card"><div class="skel"><span class="spin"></span> Running DEM, satellite &amp; sensor analysis…</div></div>`; document.body.append(o);
+  try { const d = await api("/dashboard/" + id), r = d.risk || {}, l = String(r.risk_level || r.level || "LOW").toUpperCase();
+    o.firstChild.innerHTML = `<div style="display:flex;justify-content:space-between"><h2>${esc(d.lake.name)}</h2><button class="btn ghost sm" onclick="this.closest('.modal').remove()">Close</button></div>${ring(r.risk_score ?? r.combined_score ?? 0, l)}${R(d)}`;
+  } catch (e) { o.firstChild.innerHTML = `<p class="skel">${esc(e.message)}</p><button class="btn" onclick="this.closest('.modal').remove()">Close</button>`; }
+}
+
+// ---------- notifications & alert center ----------
+let notes = [], firstPoll = true;
+const ago = t => { const s = (Date.now() - new Date(t)) / 1000; return s < 60 ? "just now" : s < 3600 ? Math.floor(s / 60) + "m ago" : s < 86400 ? Math.floor(s / 3600) + "h ago" : new Date(t).toLocaleDateString(); };
+const ni = (n, seen) => `<div class="ni ${n.id > seen ? "new" : ""}" style="--c:${col(n.risk_level)}"><span class="dot" style="margin-top:7px;flex:none"></span><div><b>${esc(n.lake_name)}</b> <span class="pill" style="--c:${col(n.risk_level)}">${n.priority}</span><br>${esc(n.message)}<br><small>${ago(n.timestamp)} · ${n.recipients} recipients · ${n.source}</small></div></div>`;
+function paintBell() {
+  const seen = +(localStorage.glofSeen || 0), c = notes.filter(n => n.id > seen).length, b = $("#bc"); if (!b) return;
+  b.textContent = c > 9 ? "9+" : c; b.style.display = c ? "grid" : "none";
+  $("#bl").innerHTML = notes.length ? notes.slice(0, 6).map(n => ni(n, seen)).join("") : `<div class="skel">No alerts yet — open the Alert Center to send one.</div>`;
+}
+const markRead = () => { localStorage.glofSeen = notes[0]?.id || 0; paintBell(); };
+const openAlerts = () => { $("#bp").classList.remove("open"); user.role === "government" ? alertCenter() : cAlerts(); };
+async function pollNotes() {
+  try { const d = await api("/notifications/log?limit=30"), prev = notes[0]?.id || 0;
+    if (!firstPoll && d[0] && d[0].id > prev) toast("🚨 " + d[0].priority + ": " + d[0].lake_name + " — " + d[0].risk_level);
+    firstPoll = false; notes = d; paintBell();
+    if (user?.role === "government") api("/incidents?limit=1").then(r => { const b = app.querySelector('[data-i="h1"]'); if (!b) return; b.querySelector("em")?.remove(); if (r.pending) b.insertAdjacentHTML("beforeend", `<em class="pill" style="--c:var(--CRITICAL);margin-left:auto;font-style:normal">${r.pending}</em>`); }).catch(() => { }); if (cur === "alerts" && $("#hist")) $("#hist").innerHTML = R(d);
+  } catch { }
+}
+async function alertCenter() {
+  cur = "alerts"; setNav("h1"); const m = $("#main"), lv = ["HIGH", "CRITICAL", "MEDIUM", "LOW"];
+  m.innerHTML = `${crumb(1, "Alert Center")}<h2>🔔 Alert Center</h2><div class="grid two"><div class="card"><h3>Send an alert</h3><div class="form"><div><label>Lake</label><select id="al">${lakes.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("")}</select></div><div><label>Risk level</label><select id="ar">${lv.map(o => `<option>${o}</option>`).join("")}</select></div></div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="asend">📣 Send alert</button><button class="btn ghost" id="aprev">👁 Preview</button><button class="btn ghost" id="ascan">🔍 Scan lakes &amp; auto-alert</button></div><div id="ares" style="margin-top:14px"></div></div>
+  <div class="card"><h3>Recipients</h3><div id="rl"><span class="spin"></span></div><div class="form" style="margin-top:12px"><div><label>Name</label><input id="rn" placeholder="District Officer"></div><div><label>Phone</label><input id="rp" placeholder="9876543210"></div></div><button class="btn sm" id="radd">+ Add recipient</button></div></div>
+  <div class="card"><h3>Alert history</h3><div id="hist">${notes.length ? R(notes) : "No alerts yet."}</div></div>`;
+  const rl = async () => { try { $("#rl").innerHTML = (await api("/notifications/recipients")).map(r => `<span class="chip">${esc(r.name)} · ${esc(r.phone)} · ${esc(r.role)}</span>`).join("") || "No recipients"; } catch (e) { $("#rl").textContent = e.message; } };
+  const act = async (id, fn) => { const b = $(id); b.disabled = true; try { $("#ares").innerHTML = await fn(); await pollNotes(); } catch (e) { $("#ares").innerHTML = `<span class="pill" style="--c:var(--CRITICAL)">Error</span> ${esc(e.message)}`; } b.disabled = false; };
+  rl();
+  $("#asend").onclick = () => act("#asend", async () => { const d = await api("/notifications/send", { method: "POST", body: JSON.stringify({ lake_id: +$("#al").value, risk_level: $("#ar").value }) }); toast("Alert sent to " + d.notifications.length + " recipients ✔"); return R(d); });
+  $("#aprev").onclick = () => act("#aprev", async () => R(await api(`/alerts/${$("#al").value}?risk_level=${$("#ar").value}`)));
+  $("#ascan").onclick = () => act("#ascan", async () => { const d = await api("/notifications/auto-scan", { method: "POST" }); toast(d.alerts_sent + " auto-alerts sent"); return R(d); });
+  $("#radd").onclick = async () => { try { await api("/notifications/recipients", { method: "POST", body: JSON.stringify({ name: $("#rn").value, phone: $("#rp").value }) }); $("#rn").value = $("#rp").value = ""; toast("Recipient added ✔"); rl(); } catch (e) { toast(e.message); } };
+}
+
+// ---------- government: incident reports ----------
+let incF = "PENDING";
+const icard = (i, tk) => `<div class="card"><div class="icard"><a href="${API}/incidents/${i.id}/photo?token=${tk}" target="_blank"><img src="${API}/incidents/${i.id}/photo?token=${tk}" alt="Incident photo"></a><div>
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>#${i.id} · ${esc(i.lake_name || "No lake nearby")}</b><span class="pill" style="--c:${col(VC[i.verdict])}">${VT[i.verdict]} · ${i.trust_score}/100</span><span class="pill" style="--c:var(--${STC[i.status]})">${i.status}</span></div>
+  <p style="margin:8px 0">${esc(i.message)}</p><small style="color:var(--mute)">${esc(i.user_name)} · ${ago(i.submitted_at)} · ${i.latitude.toFixed(4)}, ${i.longitude.toFixed(4)}${i.severity ? " · severity " + esc(i.severity) : ""}${i.hazard_tags ? " · " + esc(i.hazard_tags) : ""}${i.review_note ? " · note: " + esc(i.review_note) : ""}</small>
+  <details style="margin:10px 0"><summary style="cursor:pointer;color:var(--pri);font-weight:700">Verification checks (${i.checks.length})</summary>${i.checks.map(c => `<div class="cr"><b>${c.status === "pass" ? "✅" : c.status === "warn" ? "⚠️" : "❌"}</b><div><b style="width:auto">${esc(c.name)}</b><br><small style="color:var(--mute)">${esc(c.detail)}</small></div></div>`).join("")}</details>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" data-id="${i.id}" data-act="VERIFIED">✔ Verify</button><button class="btn ghost sm" data-id="${i.id}" data-act="REJECTED">✖ Reject</button><button class="btn ghost sm" data-lake="${i.lake_id}" data-act="ALERT">📣 Send alert</button></div></div></div></div>`;
+async function incidents() {
+  cur = "inc"; setNav("h1"); const m = $("#main"); m.innerHTML = `<div class="skel"><span class="spin"></span> Loading reports…</div>`;
+  let d; try { d = await api("/incidents?limit=60" + (incF === "ALL" ? "" : "&status=" + incF)); } catch (e) { return m.innerHTML = `<div class="card skel">${esc(e.message)}</div>`; }
+  m.innerHTML = crumb(1, "Incident Reports") + hh("📸", "Incident Reports", "Citizen photos, automatically checked for authenticity — you make the final call") +
+    `<div class="tabs" style="max-width:560px">${["PENDING", "VERIFIED", "REJECTED", "ALL"].map(x => `<button class="${incF === x ? "on" : ""}" data-s="${x}">${x[0] + x.slice(1).toLowerCase()}${x === "PENDING" ? " (" + d.pending + ")" : ""}</button>`).join("")}</div>` +
+    (d.items.length ? d.items.map(i => icard(i, localStorage.glofToken)).join("") : `<div class="card skel">No ${incF.toLowerCase()} reports.</div>`);
+  m.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { incF = b.dataset.s; incidents(); });
+  m.querySelectorAll("[data-act]").forEach(b => b.onclick = async () => { const a = b.dataset.act;
+    try { if (a === "ALERT") { if (!+b.dataset.lake || !confirm("Send a HIGH alert for this lake to all recipients?")) return; const r = await api("/notifications/send", { method: "POST", body: JSON.stringify({ lake_id: +b.dataset.lake, risk_level: "HIGH" }) }); toast("Alert sent to " + r.notifications.length + " recipients ✔"); pollNotes(); return; }
+      const note = a === "REJECTED" ? prompt("Reason (optional)") || "" : ""; await api(`/incidents/${b.dataset.id}/review`, { method: "POST", body: JSON.stringify({ status: a, note }) }); toast("Marked " + a.toLowerCase() + " ✔"); incidents();
+    } catch (e) { toast(e.message); } });
+}
+
+// ---------- citizen portal ----------
+const CIT = [["c0", "🏠", "Safety Home"], ["c1", "🔔", "My Alerts"], ["c2", "🧭", "Evacuation Help"], ["c3", "📸", "Report an Incident"], ["c4", "🕵️", "Fact-check Rumours"], ["c5", "📘", "Safety Guide"]];
+const SAFE = { LOW: ["✅", "You are safe", "No immediate danger. Stay informed and keep your phone charged.", ["Save emergency numbers", "Know your nearest high ground", "Subscribe to SMS alerts below"]],
+  MEDIUM: ["👀", "Stay alert", "Lake conditions are being watched closely.", ["Keep a go-bag ready", "Follow official alerts only", "Check on elderly neighbours"]],
+  HIGH: ["⚠️", "High risk — be prepared", "A flood is possible. Be ready to move quickly.", ["Pack documents, medicines and water", "Move vehicles and livestock to high ground", "Know your evacuation route"]],
+  CRITICAL: ["🚨", "Danger — prepare to evacuate", "Follow instructions from authorities immediately.", ["Leave low-lying areas if told to", "Never cross rivers or flooded roads", "Call 112 in an emergency"]] };
+const VC = { LIKELY_GENUINE: "LOW", NEEDS_REVIEW: "MEDIUM", SUSPICIOUS: "HIGH" }, VT = { LIKELY_GENUINE: "Looks genuine", NEEDS_REVIEW: "Needs review", SUSPICIOUS: "Suspicious" };
+const vring = (s, v) => `<div class="ring" style="--c:${col(VC[v])};--p:${s}"><div><span>${s}<small>${VT[v]}</small></span></div></div>`;
+const STC = { PENDING: "MEDIUM", VERIFIED: "LOW", REJECTED: "CRITICAL" };
+const hh = (ic, t, p) => `<div class="hubhead"><span class="ic">${ic}</span><div><h1>${t}</h1><p>${p}</p></div></div>`;
+const cpage = (k, h) => { cur = k; setNav(k); $("#main").innerHTML = h; };
+const myLake = () => lakes.find(l => l.id == localStorage.glofLake) || lakes[0];
+const lakePick = () => `<label>Your nearest lake</label><input id="lk" list="lkl" value="${esc(myLake()?.name || "")}" placeholder="Type a lake name"><datalist id="lkl">${lakes.map(l => `<option value="${esc(l.name)}">`).join("")}</datalist>`;
+const pickLake = () => { const l = lakes.find(x => x.name === $("#lk").value); if (l) localStorage.glofLake = l.id; return l || myLake(); };
+function cHome() {
+  const draw = () => { const l = myLake(), c = lvl(l?.risk_level) || "LOW", s = SAFE[c];
+    $("#cs").innerHTML = `<div class="status" style="--c:${col(c)}"><span class="big">${s[0]}</span><div><small>${esc(l?.name || "No lake selected")}</small><h1>${s[1]}</h1><p>${s[2]}</p></div></div><h3 class="sech">What to do now</h3><div class="tcs">${s[3].map((t, i) => `<div class="tc" style="cursor:default"><span class="ic">${i + 1}</span><b>${t}</b></div>`).join("")}</div>`; };
+  cpage("c0", hh("🏠", "Hello, " + esc(user.name.split(" ")[0]), "Your personal flood-safety dashboard · prototype data") + `<div class="card">${lakePick()}<button class="btn sm" id="chk">Check safety</button></div><div id="cs"></div>
+  <div class="card" style="margin-top:20px"><h3>📲 Get SMS alerts</h3><p class="sub">Receive official warnings for your area.</p><div class="form"><div><label>Mobile number</label><input id="sp" placeholder="9876543210"></div></div><button class="btn sm" id="sub">Subscribe</button></div>`);
+  draw(); $("#chk").onclick = () => { pickLake(); draw(); }; $("#lk").onchange = $("#chk").onclick;
+  $("#sub").onclick = async () => { try { await api("/notifications/recipients", { method: "POST", body: JSON.stringify({ name: user.name, phone: $("#sp").value, role: "PUBLIC" }) }); toast("Subscribed ✔"); } catch (e) { toast(e.message); } };
+}
+async function cAlerts() {
+  await pollNotes(); cpage("c1", hh("🔔", "My Alerts", "Official warnings issued by authorities") + `<div class="card" style="padding:0;overflow:hidden">${notes.length ? notes.map(n => ni(n, 1e9)).join("") : '<div class="skel">No alerts right now — all clear ✅</div>'}</div>`); markRead();
+}
+function cEvac() {
+  cpage("c2", hh("🧭", "Evacuation Help", "Safe routes, shelters and the official advisory for your lake") + `<div class="card">${lakePick()}<button class="btn" id="go">Show evacuation plan</button></div><div id="out"></div>`);
+  $("#go").onclick = async () => { const l = pickLake(), out = $("#out"); out.innerHTML = `<div class="card skel"><span class="spin"></span> Finding safe routes…</div>`;
+    try { const v = lvl(l.risk_level) || "HIGH", [a, b] = await Promise.all([api(`/route/${l.id}?risk_level=${v}`), api(`/alerts/${l.id}?risk_level=${v}`)]);
+      out.innerHTML = `<div class="card"><h3>Safe route &amp; shelters</h3>${R(a)}</div><div class="card"><h3>Official advisory</h3>${R(b)}</div>`; } catch (e) { out.innerHTML = `<div class="card">${esc(e.message)}</div>`; } };
+}
+function cReport() {
+  const l = myLake(); let file = null;
+  cpage("c3", hh("📸", "Report an Incident", "Upload a photo — the system checks it and sends it to the authorities") + `<div class="card"><div class="drop" id="dz"><div id="pv"><b style="font-size:44px">📷</b><p style="margin:6px 0">Tap to take or choose a photo<br><small>Original camera photos with location ON are verified best · max 10 MB</small></p></div></div><input type="file" id="pf" accept="image/*" hidden>
+  <label>What are you seeing?</label><textarea id="rm" style="font-family:inherit;min-height:90px" placeholder="e.g. Muddy water rising fast near the bridge"></textarea>
+  <div class="form"><div><label>Latitude</label><input id="rla" type="number" step="any" value="${l?.latitude ?? ""}"></div><div><label>Longitude</label><input id="rlo" type="number" step="any" value="${l?.longitude ?? ""}"></div></div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn ghost" id="loc">📍 Use my location</button><button class="btn" id="rs">Submit for verification</button></div></div><div id="out"></div><div class="card"><h3>My reports</h3><div id="mine"><span class="spin"></span></div></div>`);
+  const locate = () => navigator.geolocation ? navigator.geolocation.getCurrentPosition(q => { $("#rla").value = q.coords.latitude.toFixed(5); $("#rlo").value = q.coords.longitude.toFixed(5); }, () => toast("Location permission denied")) : toast("Location not supported");
+  const mine = () => api("/incidents/mine").then(r => $("#mine").innerHTML = r.length ? r.map(x => `<div class="cr"><span class="pill" style="--c:var(--${STC[x.status]})">${x.status}</span><div><b style="width:auto">#${x.id}</b> ${esc(x.message.slice(0, 80))}<br><small style="color:var(--mute)">${ago(x.submitted_at)} · ${VT[x.verdict]} (${x.trust_score}/100)${x.review_note ? " · Officer: " + esc(x.review_note) : ""}</small></div></div>`).join("") : "No reports yet.").catch(() => { });
+  mine(); $("#loc").onclick = locate; $("#dz").onclick = () => $("#pf").click();
+  $("#pf").onchange = e => { file = e.target.files[0]; if (!file) return; if (file.size > 10 * 1048576) { file = null; return toast("Photo is larger than 10 MB"); }
+    $("#pv").innerHTML = `<img src="${URL.createObjectURL(file)}" alt="Selected photo"><p><small>${esc(file.name)} · tap to change</small></p>`; if (!$("#rla").value) locate(); };
+  $("#rs").onclick = async () => { if (!file) return toast("Please add a photo first");
+    const b = $("#rs"); b.disabled = true; b.textContent = "Uploading & verifying…";
+    try { const photo = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(file); });
+      const d = await api("/incidents", { method: "POST", body: JSON.stringify({ message: $("#rm").value, latitude: +$("#rla").value, longitude: +$("#rlo").value, photo, client_taken_at: new Date(file.lastModified).toISOString() }) });
+      $("#out").innerHTML = `<div class="card"><div class="th"><div style="width:170px">${vring(d.trust_score, d.verdict)}</div><div><h3>Report #${d.id} sent to the authorities ✔</h3><p class="sub">Automatic check: <b>${VT[d.verdict]}</b> (${d.trust_score}/100)${d.lake_name ? " · nearest lake: " + esc(d.lake_name) : ""}. An officer will review it.</p>${d.tips.length ? "<b>To get a stronger check next time:</b>" + d.tips.map(t => `<p style="margin:4px 0">• ${esc(t)}</p>`).join("") : "<p>Great — your photo passed every check.</p>"}</div></div></div>`;
+      file = null; $("#pv").innerHTML = `<b style="font-size:44px">📷</b><p style="margin:6px 0">Add another photo</p>`; $("#rm").value = ""; mine();
+    } catch (e) { toast(e.message); }
+    b.disabled = false; b.textContent = "Submit for verification"; };
+}
+function cFact() {
+  cpage("c4", hh("🕵️", "Fact-check Rumours", "Check a forwarded message before you share it") + `<div class="card"><label>Paste the message or rumour</label><textarea id="cl" style="font-family:inherit" placeholder="e.g. The dam has burst, run now!"></textarea><button class="btn" id="cv">Check it</button></div><div id="out"></div>`);
+  $("#cv").onclick = async () => { try { $("#out").innerHTML = `<div class="card">${R(await api("/misinformation/verify?claim=" + encodeURIComponent($("#cl").value)))}</div>`; } catch (e) { toast(e.message); } };
+}
+function cGuide() {
+  const g = [["🏠 Before", ["Know your evacuation route and nearest high ground", "Keep a go-bag: documents, medicines, torch, water", "Save 112 and your local officials' numbers"]], ["🚨 During", ["Move to high ground immediately — do not wait", "Never walk or drive through flood water", "Follow only official instructions"]], ["💚 After", ["Return only when authorities say it is safe", "Avoid damaged bridges and power lines", "Treat or boil water before drinking"]]];
+  cpage("c5", hh("📘", "Safety Guide", "What to do before, during and after a glacial lake flood") + `<div class="tcs">${g.map(([t, a]) => `<div class="card"><h3>${t}</h3>${a.map(x => `<p>• ${x}</p>`).join("")}</div>`).join("")}</div><div class="card"><h3>📞 Helplines</h3><span class="chip">Emergency: 112</span><span class="chip">NDMA disaster helpline: 1078</span><p class="sub">Numbers are for India — confirm with your local authority.</p></div>`);
+}
+
+// ---------- shell & auth ----------
+function shell() {
+  const gov = user.role === "government";
+  const nv = (k, ic, t) => `<button class="nv" data-i="${k}"><span>${ic}</span>${t}</button>`;
+  app.innerHTML = `<div class="layout"><aside id="side"><div class="logo"><i>❄</i>GLOF-SAFE</div>${gov ? nv("dash", "📊", "Overview") + PH.map(([ic, t], n) => nv("h" + n, ic, t)).join("") : CIT.map(([k, ic, t]) => nv(k, ic, t)).join("")}
+  <div class="api"><i id="dot"></i><span id="apis">Checking API…</span> · <a href="${API}/docs" target="_blank" style="color:var(--pri)">API docs</a></div></aside>
+  <div class="rt"><header><button class="tg burger" onclick="$('#side').classList.toggle('open')">☰</button>${gov ? `<div class="gs"><input id="gq" placeholder="🔍  Search tools…" autocomplete="off"><div class="res" id="gr"></div></div>` : ""}<div class="sp"></div>
+  <div class="bell"><button class="tg" onclick="$('#bp').classList.toggle('open')" title="Alerts">🔔</button><b id="bc" style="display:none">0</b></div>${ctrl()}<div class="av">${esc(user.name[0].toUpperCase())}</div><b class="un">${esc(user.name)}</b><span class="pill rb">${gov ? "🏛 GOVERNMENT" : "👤 CITIZEN"}</span><button class="btn ghost sm" onclick="logout()">Log out</button>
+  <div class="bp" id="bp"><div class="bph"><b>🔔 Alerts</b><a href="#" onclick="markRead();return false" style="color:var(--pri);font-size:13px">Mark all read</a></div><div id="bl"></div><div style="padding:12px"><button class="btn sm" style="width:100%" onclick="openAlerts()">Open Alert Center</button></div></div></header><main id="main"></main></div></div>`;
+  setTheme();
+  app.querySelectorAll(".nv").forEach(b => b.onclick = () => { $("#side").classList.remove("open"); const k = b.dataset.i; k === "dash" ? dash() : k === "alerts" ? alertCenter() : k === "inc" ? incidents() : k[0] === "c" ? ({ c0: cHome, c1: cAlerts, c2: cEvac, c3: cReport, c4: cFact, c5: cGuide })[k]() : hub(+k.slice(1)); });
+  if ($("#gq")) $("#gq").oninput = e => { const s = e.target.value.trim().toLowerCase(), r = $("#gr"); if (!s) return r.classList.remove("open");
+    const hits = ALL.map((a, i) => [a, i]).filter(([a]) => (a.t + " " + a.d + " " + a.g).toLowerCase().includes(s)).slice(0, 8);
+    r.innerHTML = hits.length ? hits.map(([a, i]) => `<div data-i="${i}"><span style="font-size:20px">${a.ic}</span><span><b>${a.t}</b><br><small>${a.g}</small></span></div>`).join("") : `<div><small>No tools match "${esc(s)}"</small></div>`; r.classList.add("open");
+    r.querySelectorAll("[data-i]").forEach(x => x.onclick = () => { r.classList.remove("open"); $("#gq").value = ""; tool(+x.dataset.i); }); };
+  document.onclick = e => { if (!e.target.closest(".bell,.bp")) $("#bp")?.classList.remove("open"); if (!e.target.closest(".gs")) $("#gr")?.classList.remove("open"); };
+  api("/health").then(() => { $("#dot").style.setProperty("--c", "var(--LOW)"); $("#apis").textContent = "API online"; }).catch(() => { $("#dot").style.setProperty("--c", "var(--CRITICAL)"); $("#apis").textContent = "API offline"; });
+  pollNotes(); clearInterval(window.pt); window.pt = setInterval(pollNotes, 30000);
+  gov ? dash() : cHome();
+}
+async function enter(d) { localStorage.glofToken = d.token; user = d.user; try { lakes = await api("/lakes"); } catch { } shell(); }
+const logout = () => { clearInterval(window.pt); notes = []; firstPoll = true; localStorage.removeItem("glofToken"); user = null; mode = "login"; authView(); };
+function authView() {
+  const reg = mode === "register";
+  app.innerHTML = `<div class="auth"><section class="hero"><i class="orb o1"></i><i class="orb o2"></i><div class="logo"><i>❄</i>GLOF-SAFE</div><span class="chip live" style="align-self:flex-start;margin-top:26px">● AI-driven early warning</span><h1>Predict glacial lake floods <em>before</em> they strike.</h1><p>Geospatial intelligence that monitors lakes, models inundation and alerts communities downstream — in one platform.</p>
+  <div class="feat"><div><b>🛰</b>Satellite monitoring<small>NDWI &amp; turbidity</small></div><div><b>🌊</b>Flood inundation<small>DEM terrain modelling</small></div><div><b>🔔</b>Instant alerts<small>CAP &amp; SMS-ready</small></div><div><b>🧠</b>9 AI modules<small>Risk, Bayesian, climate</small></div></div></section>
+  <section class="formside"><div class="topr">${ctrl()}</div><div class="box"><div class="roles"><button class="${portal === "citizen" ? "on" : ""}" onclick="portal='citizen';authView()"><b>👤 Citizen</b><small>Safety info &amp; alerts</small></button><button class="${portal === "government" ? "on" : ""}" onclick="portal='government';authView()"><b>🏛 Government</b><small>Command centre</small></button></div><div class="tabs"><button class="${reg ? "" : "on"}" onclick="mode='login';authView()">Sign in</button><button class="${reg ? "on" : ""}" onclick="mode='register';authView()">Create account</button></div>
+  <h2>${reg ? "Join GLOF-SAFE" : "Welcome back"}</h2><p class="sub">${reg ? "Create an account to open the dashboard." : "Sign in to continue to your dashboard."}</p>
+  ${reg ? `<label>Full name</label><input id="n" autocomplete="name" placeholder="Asha Rai">` : ""}${reg && portal === "government" ? `<label>Government access code</label><input id="gc" type="password" placeholder="Issued by your department">` : ""}<label>Email</label><input id="e" type="email" autocomplete="email" placeholder="you@example.com"><label>Password</label><input id="p" type="password" placeholder="${reg ? "At least 6 characters" : "Your password"}">
+  <p class="err" id="err"></p><button class="btn" style="width:100%" id="go">${reg ? "Create account" : "Sign in"}</button><div class="or">or</div><button class="btn ghost" style="width:100%" id="demo">⚡ Quick demo · ${portal === "government" ? "Government" : "Citizen"}</button></div></section></div>`;
+  setTheme();
+  const go = async (path, body, b, label) => { b.disabled = true; b.textContent = "Please wait…"; $("#err").textContent = "";
+    try { await enter(await api("/auth/" + path, { method: "POST", body: JSON.stringify(body) })); } catch (e) { $("#err").textContent = e.message === "Failed to fetch" ? "Cannot reach the API at " + API : e.message; b.disabled = false; b.textContent = label; } };
+  $("#go").onclick = () => go(mode, { email: $("#e").value, password: $("#p").value, ...(reg ? { name: $("#n").value, role: portal, gov_code: portal === "government" ? $("#gc").value : "" } : {}) }, $("#go"), reg ? "Create account" : "Sign in");
+  $("#demo").onclick = () => go("demo", { role: portal }, $("#demo"), "⚡ Quick demo · " + (portal === "government" ? "Government" : "Citizen"));
+  app.querySelectorAll("input").forEach(i => i.onkeydown = e => e.key === "Enter" && $("#go").click());
+}
+(async () => { if (localStorage.glofToken) { try { return enter({ token: localStorage.glofToken, user: await api("/auth/me") }); } catch { localStorage.removeItem("glofToken"); } } authView(); })();
+</script></body></html>
