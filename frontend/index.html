@@ -574,8 +574,9 @@ async function detail(id) {
 
 // ---------- notifications & alert center ----------
 let notes = [], firstPoll = true;
+const ALERT_MAX_KM = 150;
 const ago = t => { const s = (Date.now() - new Date(t)) / 1000; return s < 60 ? "just now" : s < 3600 ? Math.floor(s / 60) + "m ago" : s < 86400 ? Math.floor(s / 3600) + "h ago" : new Date(t).toLocaleDateString(); };
-const ni = (n, seen) => `<div class="ni ${n.id > seen ? "new" : ""}" style="--c:${col(n.risk_level)}"><span class="dot" style="margin-top:7px;flex:none"></span><div><b>${esc(n.lake_name)}</b> <span class="pill" style="--c:${col(n.risk_level)}">${n.priority}</span><br>${esc(n.message)}<br><small>${ago(n.timestamp)} · ${n.recipients} recipients · ${n.source}</small></div></div>`;
+const ni = (n, seen) => `<div class="ni ${n.id > seen ? "new" : ""}" style="--c:${col(n.risk_level)}"><span class="dot" style="margin-top:7px;flex:none"></span><div><b>${esc(n.lake_name)}</b> <span class="pill" style="--c:${col(n.risk_level)}">${esc(n.priority || "")}</span> <span class="pill" style="--c:${col(n.risk_level)}">${esc(n.risk_level || "")}</span><br>${esc(n.message)}<br><small>${ago(n.timestamp)} · ${n.recipients ?? 0} recipients · ${esc(n.source || "SYSTEM")}</small></div></div>`;
 function paintBell() {
   const seen = +(localStorage.glofSeen || 0), c = notes.filter(n => n.id > seen).length, b = $("#bc"); if (!b) return;
   b.textContent = c > 9 ? "9+" : c; b.style.display = c ? "grid" : "none";
@@ -583,14 +584,44 @@ function paintBell() {
 }
 const markRead = () => { localStorage.glofSeen = notes[0]?.id || 0; paintBell(); };
 const openAlerts = () => { $("#bp").classList.remove("open"); user.role === "government" ? alertCenter() : cAlerts(); };
+function citizenCoords() {
+  const s = CZ?.sel;
+  if (!s) return null;
+  if (s.place) {
+    const p = CZ_P.find(x => x[0] === s.place);
+    return p ? { lat: p[3], lon: p[4] } : null;
+  }
+  if (typeof s.lat === "number" && typeof s.lon === "number") return { lat: s.lat, lon: s.lon };
+  return null;
+}
+function alertDistanceKm(n) {
+  const coords = citizenCoords();
+  if (!coords) return null;
+  const lk = lakes.find(x => (n.lake_id != null && Number(x.id) === Number(n.lake_id)) || (n.lake_name && String(x.name).toLowerCase() === String(n.lake_name).toLowerCase()));
+  if (!lk || typeof lk.latitude !== "number" || typeof lk.longitude !== "number") return null;
+  return czHav(coords.lat, coords.lon, lk.latitude, lk.longitude);
+}
 async function pollNotes() {
-  try { const d = await api("/notifications/log?limit=30"), prev = notes[0]?.id || 0;
+  try {
+    const d = await api("/notifications/log?limit=30"), prev = notes[0]?.id || 0;
     if (!firstPoll && d[0] && d[0].id > prev) {
-      toast("🚨 " + d[0].priority + ": " + d[0].lake_name + " — " + d[0].risk_level);
-      if (user?.role !== "government") triggerUrgentAlarm(lvl(d[0].risk_level) || "HIGH", "note-" + d[0].id);
+      const latest = d[0];
+      if (user?.role !== "government") {
+        const dist = alertDistanceKm(latest);
+        const withinRange = dist === null ? !citizenCoords() : dist <= ALERT_MAX_KM;
+        if (withinRange) {
+          toast("🚨 " + latest.priority + ": " + latest.lake_name + " — " + latest.risk_level);
+          triggerUrgentAlarm(lvl(latest.risk_level) || "HIGH", "note-" + latest.id);
+          if (cur !== "c1") await cAlerts();
+        }
+      } else {
+        toast("🚨 " + latest.priority + ": " + latest.lake_name + " — " + latest.risk_level);
+      }
     }
     firstPoll = false; notes = d; paintBell();
-    if (user?.role === "government") api("/incidents?limit=1").then(r => { const b = app.querySelector('[data-i="h1"]'); if (!b) return; b.querySelector("em")?.remove(); if (r.pending) b.insertAdjacentHTML("beforeend", `<em class="pill" style="--c:var(--CRITICAL);margin-left:auto;font-style:normal">${r.pending}</em>`); }).catch(() => { }); if (cur === "alerts" && $("#hist")) $("#hist").innerHTML = R(d);
+    if (user?.role === "government") api("/incidents?limit=1").then(r => { const b = app.querySelector('[data-i="h1"]'); if (!b) return; b.querySelector("em")?.remove(); if (r.pending) b.insertAdjacentHTML("beforeend", `<em class="pill" style="--c:var(--CRITICAL);margin-left:auto;font-style:normal">${r.pending}</em>`); }).catch(() => { });
+    if (cur === "alerts" && $("#hist")) $("#hist").innerHTML = R(d);
+    if (cur === "c1" && $("#calerts-list")) $("#calerts-list").innerHTML = notes.length ? notes.map(n => ni(n, 1e9)).join("") : '<div class="skel">No alerts right now — all clear ✅</div>';
   } catch { }
 }
 async function alertCenter() {
@@ -599,7 +630,26 @@ async function alertCenter() {
   <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="asend">📣 Send alert</button><button class="btn ghost" id="aprev">👁 Preview</button><button class="btn ghost" id="ascan">🔍 Scan lakes &amp; auto-alert</button></div><div id="ares" style="margin-top:14px"></div></div>
   <div class="card"><h3>Recipients</h3><div id="rl"><span class="spin"></span></div><div class="form" style="margin-top:12px"><div><label>Name</label><input id="rn" placeholder="District Officer"></div><div><label>Phone</label><input id="rp" placeholder="9876543210"></div></div><button class="btn sm" id="radd">+ Add recipient</button></div></div>
   <div class="card"><h3>Alert history</h3><div id="hist">${notes.length ? R(notes) : "No alerts yet."}</div></div>`;
-  const rl = async () => { try { $("#rl").innerHTML = (await api("/notifications/recipients")).map(r => `<span class="chip">${esc(r.name)} · ${esc(r.phone)} · ${esc(r.role)}</span>`).join("") || "No recipients"; } catch (e) { $("#rl").textContent = e.message; } };
+  const rl = async () => {
+    try {
+      const list = await api("/notifications/recipients");
+      if (!list.length) { $("#rl").innerHTML = "No recipients"; return; }
+      $("#rl").innerHTML = list.map(r => `<span class="chip">${esc(r.name)} · ${esc(r.phone)} · ${esc(r.role)} <button type="button" class="btn ghost sm" style="padding:0 6px;margin-left:4px" data-del="${esc(r.id ?? r.phone)}" title="Remove recipient">✕</button></span>`).join("");
+      $("#rl").querySelectorAll("[data-del]").forEach(btn => {
+        btn.onclick = async () => {
+          btn.disabled = true;
+          try {
+            await api(`/notifications/recipients/${encodeURIComponent(btn.dataset.del)}`, { method: "DELETE" });
+            toast("Recipient removed ✔");
+            rl();
+          } catch (e) {
+            toast(e.message);
+            btn.disabled = false;
+          }
+        };
+      });
+    } catch (e) { $("#rl").textContent = e.message; }
+  };
   const act = async (id, fn) => { const b = $(id); b.disabled = true; try { $("#ares").innerHTML = await fn(); await pollNotes(); } catch (e) { $("#ares").innerHTML = `<span class="pill" style="--c:var(--CRITICAL)">Error</span> ${esc(e.message)}`; } b.disabled = false; };
   rl();
   $("#asend").onclick = () => act("#asend", async () => { const d = await api("/notifications/send", { method: "POST", body: JSON.stringify({ lake_id: +$("#al").value, risk_level: $("#ar").value }) }); toast("Alert sent to " + d.notifications.length + " recipients ✔"); return R(d); });
@@ -660,7 +710,7 @@ async function histRecords() {
     const seed = ((Number(lk.id) || 1) * 37) % 100;
     const targetArea = Number(lk.area_km2) > 0 ? Number(lk.area_km2) : (1.2 + (seed % 40) * 0.12);
     const targetLevel = Number(lk.water_level_m) > 0 ? Number(lk.water_level_m) : (35 + (seed % 35));
-    const growthFactor = 0.72 + ((seed % 25) / 100); // ~0.72 to 0.96 start-to-end ratio
+    const growthFactor = 0.72 + ((seed % 25) / 100);
     const n = baseYears.length;
 
     const areas = baseYears.map((_, i) => {
@@ -739,19 +789,15 @@ async function histRecords() {
 
     let html = "";
 
-    // 1. Multi-year Lake Area & Water Level Progression
     const badgeText = td.scaled ? `${esc(lk.name)} · SCALED` : esc(String(td.label).toUpperCase());
     html += `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">📈 Multi-Year Lake &amp; Water Level Progression</h3><span class="pill" style="--c:var(--HIGH)">${badgeText}</span></div>${showTrendVisual ? buildTrendVisual(td) : R(cachedData.trend || td)}</div>`;
 
-    // 2. Satellite Area History (with fallback to latest area/observation snapshot)
     html += buildSatelliteCard(lk);
 
-    // 3. Past Field Incidents & Reported Events
     html += `<div class="card"><h3>📸 Past Field Incidents &amp; Reported Events (${fInc.length})</h3>${fInc.length
       ? `<div class="tw"><table><tr><th>ID</th><th>Lake</th><th>Summary</th><th>Trust</th><th>Status</th><th>When</th></tr>${fInc.slice(0, 50).map(i => `<tr><td>#${esc(i.id)}</td><td>${esc(i.lake_name || "—")}</td><td>${esc(String(i.message || "").slice(0, 75))}</td><td>${i.trust_score != null ? esc(i.trust_score) + "/100" : "—"}</td><td>${i.status ? R(i.status) : "—"}</td><td>${i.submitted_at ? ago(i.submitted_at) : "—"}</td></tr>`).join("")}</table></div>`
       : `<p class="sub" style="margin:0">No historical incident records found.</p>`}</div>`;
 
-    // 4. Alert & Dispatch Audit Log
     html += `<div class="card"><details><summary style="cursor:pointer;font-weight:800;font-size:1.05rem">🚨 Alert &amp; Dispatch Audit Log (${fAlerts.length})</summary><div style="margin-top:12px">${fAlerts.length ? R(fAlerts) : `<p class="sub" style="margin:0">No matching alert records.</p>`}</div></details></div>`;
 
     out.innerHTML = html;
@@ -1015,7 +1061,14 @@ function cHome() { clearInterval(window.czT); api("/risk-summary").then(r => { (
   czRender(); czFlush(); window.czT = setInterval(() => { if (cur !== "c0") return clearInterval(window.czT); czRefresh(); czFlush(); }, 30000);
   if (!window.czOn) { window.czOn = 1; window.addEventListener("online", czFlush); } }
 async function cAlerts() {
-  await pollNotes(); cpage("c1", hh("🔔", "My Alerts", "Official warnings issued by authorities") + `<div class="card" style="padding:0;overflow:hidden">${notes.length ? notes.map(n => ni(n, 1e9)).join("") : '<div class="skel">No alerts right now — all clear ✅</div>'}</div>`); markRead();
+  await pollNotes();
+  const top = notes[0];
+  const detailBanner = top
+    ? `<div class="card" style="border-color:${col(top.risk_level)}"><h3>Latest Alert Details</h3>${R({ lake: top.lake_name, priority: top.priority, risk_level: top.risk_level, message: top.message, source: top.source, recipients: top.recipients, issued: top.timestamp })}</div>`
+    : "";
+  cpage("c1", hh("🔔", "My Alerts", "Official warnings issued by authorities") + `<div id="cz-siren" aria-live="assertive" style="margin-bottom:12px"></div>` + detailBanner + `<div class="card" style="padding:0;overflow:hidden" id="calerts-list">${notes.length ? notes.map(n => ni(n, 1e9)).join("") : '<div class="skel">No alerts right now — all clear ✅</div>'}</div>`);
+  czDrawSirenBanner();
+  markRead();
 }
 function cEvac() {
   cpage("c2", hh("🧭", "Evacuation Help", "Safe routes, shelters and the official advisory for your lake") + `<div class="card">${lakePick()}<button class="btn" id="go">Show evacuation plan</button></div><div id="out"></div>`);

@@ -12,7 +12,7 @@ from models import GlacialLake
 from auth_api import current_user, require_gov
 from alert_service import create_alert
 from notification_service import send_notification
-from recipient_service import get_recipients, add_recipient
+from recipient_service import get_recipients, add_recipient, remove_recipient
 from risk_summary_api import get_risk_summary
 
 LEVELS = ("CRITICAL", "HIGH", "MEDIUM", "LOW")
@@ -78,6 +78,12 @@ def new_recipient(p: RecipientIn, user=Depends(current_user)):
         raise HTTPException(400, "Enter a name and a valid phone number")
     return add_recipient(p.name.strip(), p.phone.strip(), p.role.upper())
 
+@router.delete("/recipients/{recipient_id}")
+def delete_recipient(recipient_id: str, user=Depends(require_gov)):
+    removed = remove_recipient(recipient_id)
+    if not removed:
+        raise HTTPException(404, "Recipient not found")
+    return {"deleted": True, "recipient_id": recipient_id}
 
 @router.post("/send")
 def send(p: SendIn, db: Session = Depends(get_db), user=Depends(require_gov)):
