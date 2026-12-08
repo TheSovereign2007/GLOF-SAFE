@@ -216,7 +216,7 @@ pre{background:color-mix(in srgb,var(--bg) 70%,transparent);padding:0.875rem;bor
 <body><div id="app"></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-const API = location.pathname.startsWith("/app") ? location.origin : (localStorage.glofApi || "http://127.0.0.1:8000");
+const API = location.pathname.startsWith("/app") ? location.origin : (localStorage.glofApi || "https://glof-safe.onrender.com");
 const $ = s => document.querySelector(s), app = $("#app"), H = document.documentElement;
 let user, lakes = [], mode = "login", portal = "citizen", map, cur = "dash";
 const RC = { CRITICAL: "#e5383b", HIGH: "#f77f00", MEDIUM: "#e0a800", LOW: "#2a9d5c" }, ALIAS = { VERY_HIGH: "CRITICAL", MODERATE: "MEDIUM", SAFE: "LOW", SEVERE: "CRITICAL" };
