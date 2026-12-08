@@ -17,6 +17,135 @@
 body{margin:0;color:var(--ink);font:0.9375rem/1.55 "Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(60rem 32rem at 90% -8%,color-mix(in srgb,var(--pri) 24%,transparent),transparent),radial-gradient(48rem 30rem at -8% 35%,color-mix(in srgb,var(--pri2) 18%,transparent),transparent),var(--bg);background-attachment:fixed;transition:background .3s,color .3s}
 button,input,select,textarea{font:inherit;color:inherit}h1,h2,h3{margin:0 0 0.375rem;letter-spacing:-.02em}h2{font-size:1.625rem}code{font-size:0.75rem;color:var(--mute)}
 @keyframes up{from{opacity:0;transform:translateY(0.875rem)}}
+/* ===== Citizen View v2 (scoped: .cz) — dark navy/slate + purple/teal/amber/red ===== */
+.cz{--cz-line:rgba(148,163,184,.18);--cz-purple:#8b5cf6;--cz-teal:#2dd4bf;--cz-amber:#f59e0b;--cz-red:#ef4444;--card:#0e1a30;--ink:#e8eefb;--mute:#9db0cc;--line:var(--cz-line);--bg:#070d1c;--pri:var(--cz-purple);--pri2:var(--cz-teal);--glass:rgba(255,255,255,.04);
+color:var(--ink);background:radial-gradient(40rem 22rem at 100% -10%,rgba(139,92,246,.30),transparent),radial-gradient(34rem 20rem at -10% 25%,rgba(45,212,191,.16),transparent),linear-gradient(180deg,#070d1c,#0a1226);border:.0625rem solid var(--cz-line);border-radius:1.5rem;padding:1.5rem;display:grid;gap:1.1rem;animation:up .5s both}
+.cz h1,.cz h2,.cz h3{color:var(--ink)}.cz .sub,.cz small{color:var(--mute)}
+.cz select,.cz input{background:#0a1428;border-color:var(--cz-line);color:var(--ink)}
+.cz-top{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap}.cz-top h1{font-size:1.9rem;margin:.4rem 0 .2rem}.cz-top p{margin:0;color:var(--mute)}
+.cz-badge{display:inline-block;font-size:.72rem;font-weight:800;letter-spacing:.12em;color:#c4b5fd;background:rgba(139,92,246,.16);border:.0625rem solid rgba(139,92,246,.45);padding:.3rem .7rem;border-radius:99px}
+.cz-lang{display:flex;border:.0625rem solid var(--cz-line);border-radius:99px;overflow:hidden}.cz-lang button{background:none;border:0;color:var(--mute);padding:.5rem 1rem;font-weight:800;cursor:pointer}.cz-lang button.on{background:linear-gradient(90deg,var(--cz-purple),var(--cz-teal));color:#fff}
+.cz-card{background:rgba(14,26,48,.85);border:.0625rem solid var(--cz-line);border-radius:1.25rem;padding:1.25rem;backdrop-filter:blur(.5rem)}
+.cz-card h3{margin:0 0 .6rem;font-size:1.05rem}.cz-card h3 em{font-style:normal;color:var(--cz-teal);font-size:.72rem;letter-spacing:.1em;margin-right:.5rem}
+.cz-loc{display:grid;grid-template-columns:auto 1fr;gap:.9rem;align-items:end}.cz-loc label{display:block;margin-bottom:.35rem}.cz-loc select{margin:0}
+.cz-gps{min-height:3.25rem;white-space:nowrap}
+.cz-basin{margin-top:.9rem;padding:.7rem .9rem;border-radius:.9rem;background:rgba(45,212,191,.08);border:.0625rem solid rgba(45,212,191,.3);color:#99f6e4;font-size:.85rem;font-weight:600}
+.cz-siren-bar{display:flex;align-items:center;justify-content:space-between;gap:.9rem;flex-wrap:wrap;padding:.95rem 1.15rem;border-radius:1.15rem;background:linear-gradient(90deg,rgba(239,68,68,.24),rgba(245,158,11,.20));border:.125rem solid var(--cz-red);box-shadow:0 0 1.5rem rgba(239,68,68,.35);animation:czsiren 1s infinite alternate}
+.cz-siren-bar.watch{background:linear-gradient(90deg,rgba(245,158,11,.22),rgba(139,92,246,.16));border-color:var(--cz-amber);box-shadow:0 0 1rem rgba(245,158,11,.25)}
+@keyframes czsiren{from{transform:scale(1)}to{transform:scale(1.012)}}
+.cz-siren-stop{border:0;border-radius:99px;padding:.6rem 1.15rem;font-weight:800;cursor:pointer;background:#fff;color:#2b0606;box-shadow:0 .3rem .9rem rgba(0,0,0,.35)}
+.cz-siren-stop:hover{filter:brightness(.95)}
+.cz-hero{--c:var(--cz-teal);--t:#032a26;border-radius:1.5rem;padding:1.6rem;display:grid;grid-template-columns:1.4fr 1fr;gap:1.2rem;background:linear-gradient(135deg,var(--c),color-mix(in srgb,var(--c) 55%,#0b1220));color:var(--t);box-shadow:0 .75rem 2.5rem color-mix(in srgb,var(--c) 35%,transparent)}
+.cz-hero.WATCH{--c:var(--cz-amber);--t:#2b1700}.cz-hero.EVACUATE{--c:var(--cz-red);--t:#fff;animation:czp 1.6s infinite}
+@keyframes czp{50%{box-shadow:0 0 0 .8rem rgba(239,68,68,.0),0 .75rem 2.5rem rgba(239,68,68,.5)}}@media(prefers-reduced-motion:reduce){.cz-hero.EVACUATE,.cz-siren-bar{animation:none}}
+.cz-where{font-size:.85rem;font-weight:700;opacity:.9}.cz-state{font-size:3rem;line-height:1;font-weight:800;letter-spacing:-.02em;margin:.35rem 0 .6rem}.cz-guide{font-size:1.15rem;font-weight:700;margin:0 0 .9rem}
+.cz-read{display:inline-flex;align-items:center;gap:.6rem;border:0;border-radius:99px;padding:.9rem 1.5rem;font-weight:800;font-size:1.05rem;cursor:pointer;background:#0b1220;color:#fff;box-shadow:0 .4rem 1.2rem rgba(0,0,0,.35)}.cz-read:hover{filter:brightness(1.2)}.cz-read.on{background:var(--cz-purple)}
+.cz-side{display:grid;gap:.8rem;align-content:start}
+.cz-tile{background:rgba(7,13,28,.78);color:#eaf2ff;border-radius:1rem;padding:.9rem 1rem}.cz-tile small{display:block;color:#a9bbd6;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase}.cz-tile b{display:block;font-size:1.7rem;line-height:1.15}.cz-tile span{font-size:.82rem;color:#c9d6ea}
+.cz-eta b{color:#fcd34d}.cz-zone b{font-size:1.1rem}.cz-zone a{display:inline-block;margin-top:.5rem;color:#5eead4;font-weight:800;text-decoration:none}
+.cz-esc{grid-column:1/-1;font-size:.85rem;font-weight:700;background:rgba(0,0,0,.2);padding:.5rem .8rem;border-radius:.7rem}
+.cz-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:.9rem}.cz-step{background:rgba(14,26,48,.9);border:.0625rem solid var(--cz-line);border-left:.3rem solid var(--cz-purple);border-radius:1rem;padding:1rem}.cz-step i{display:grid;place-items:center;width:2rem;height:2rem;border-radius:50%;background:linear-gradient(135deg,var(--cz-purple),var(--cz-teal));color:#fff;font-style:normal;font-weight:800;margin-bottom:.5rem}.cz-step b{display:block;font-size:1rem;line-height:1.35}
+.cz-steps.EVACUATE .cz-step{border-left-color:var(--cz-red)}.cz-steps.WATCH .cz-step{border-left-color:var(--cz-amber)}.cz-steps.SAFE .cz-step{border-left-color:var(--cz-teal)}
+.cz-lk{display:grid;grid-template-columns:.8rem 1fr auto;gap:.7rem;align-items:center;padding:.65rem 0;border-bottom:.0625rem solid var(--cz-line)}.cz-lk:last-child{border:0}.cz-lk u{width:.8rem;height:.8rem;border-radius:50%;background:var(--cz-teal)}.cz-lk.rising u{background:var(--cz-amber)}.cz-lk.danger u{background:var(--cz-red)}
+.cz-lk em{font-style:normal;font-weight:800;font-size:.8rem;padding:.25rem .6rem;border-radius:99px;background:rgba(45,212,191,.15);color:#5eead4}.cz-lk.rising em{background:rgba(245,158,11,.16);color:#fcd34d}.cz-lk.danger em{background:rgba(239,68,68,.18);color:#fca5a5}
+.cz-sosg{display:grid;grid-template-columns:repeat(3,1fr);gap:.8rem}.cz-sosb{min-height:5.5rem;border-radius:1.1rem;border:.125rem solid rgba(245,158,11,.55);background:rgba(245,158,11,.08);color:#fde68a;font-weight:800;font-size:1rem;cursor:pointer;padding:.8rem;display:grid;gap:.2rem;justify-items:center}.cz-sosb span{font-size:1.7rem}.cz-sosb:hover{background:rgba(245,158,11,.18)}.cz-sosb:disabled{opacity:.55}
+.cz-sosl{margin-top:.9rem;display:grid;gap:.4rem;font-size:.85rem}.cz-sosl div{display:flex;justify-content:space-between;gap:.6rem;padding:.45rem .7rem;border-radius:.7rem;background:rgba(255,255,255,.04)}.cz-sosl .sent{color:#5eead4}.cz-sosl .queued{color:#fcd34d}.cz-sosl .local{color:#c4b5fd}
+.cz-call{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap}.cz-call a{color:#fca5a5;font-weight:800;text-decoration:none;border:.125rem solid var(--cz-red);border-radius:99px;padding:.6rem 1.2rem}
+.cz details{color:var(--mute);font-size:.85rem}.cz summary{cursor:pointer;font-weight:700}
+/* ===== Citizen View v2 light theme overrides ===== */
+html[data-theme="light"] .cz{
+  --cz-line:rgba(11,32,51,.14);
+  --cz-purple:#7c3aed;
+  --cz-teal:#0d9488;
+  --cz-amber:#d97706;
+  --cz-red:#dc2626;
+  --card:#ffffff;
+  --ink:#0b2033;
+  --mute:#4d657a;
+  --line:var(--cz-line);
+  --bg:#f4f8fc;
+  --pri:var(--cz-purple);
+  --pri2:var(--cz-teal);
+  --glass:rgba(255,255,255,.88);
+  color:var(--ink);
+  background:
+    radial-gradient(40rem 22rem at 100% -10%,rgba(124,58,237,.12),transparent),
+    radial-gradient(34rem 20rem at -10% 25%,rgba(13,148,136,.10),transparent),
+    linear-gradient(180deg,#f7faff,#edf3f9);
+  border-color:var(--cz-line);
+  box-shadow:var(--shadow)
+}
+html[data-theme="light"] .cz select,
+html[data-theme="light"] .cz input{
+  background:#ffffff;
+  border-color:rgba(11,32,51,.18);
+  color:var(--ink)
+}
+html[data-theme="light"] .cz-badge{
+  color:#5b21b6;
+  background:rgba(124,58,237,.10);
+  border-color:rgba(124,58,237,.32)
+}
+html[data-theme="light"] .cz-card,
+html[data-theme="light"] .cz-step{
+  background:rgba(255,255,255,.92);
+  border-color:var(--cz-line)
+}
+html[data-theme="light"] .cz-basin{
+  background:rgba(13,148,136,.08);
+  border-color:rgba(13,148,136,.28);
+  color:#0f514b
+}
+html[data-theme="light"] .cz-basin small{
+  color:#0f766e !important
+}
+html[data-theme="light"] .cz-siren-bar{
+  background:linear-gradient(90deg,rgba(220,38,38,.12),rgba(217,119,6,.12));
+  border-color:var(--cz-red);
+  box-shadow:0 0 1.25rem rgba(220,38,38,.18)
+}
+html[data-theme="light"] .cz-siren-bar.watch{
+  background:linear-gradient(90deg,rgba(217,119,6,.14),rgba(124,58,237,.10));
+  border-color:var(--cz-amber);
+  box-shadow:0 0 1rem rgba(217,119,6,.16)
+}
+html[data-theme="light"] .cz-lk em{
+  background:rgba(13,148,136,.12);
+  color:#0f514b
+}
+html[data-theme="light"] .cz-lk.rising em{
+  background:rgba(217,119,6,.14);
+  color:#92400e
+}
+html[data-theme="light"] .cz-lk.danger em{
+  background:rgba(220,38,38,.12);
+  color:#991b1b
+}
+html[data-theme="light"] .cz-sosb{
+  background:rgba(217,119,6,.08);
+  border-color:rgba(217,119,6,.45);
+  color:#78350f
+}
+html[data-theme="light"] .cz-sosb:hover{
+  background:rgba(217,119,6,.16)
+}
+html[data-theme="light"] .cz-sosl div{
+  background:rgba(11,32,51,.04)
+}
+html[data-theme="light"] .cz-sosl .sent{
+  color:#0f766e
+}
+html[data-theme="light"] .cz-sosl .queued{
+  color:#b45309
+}
+html[data-theme="light"] .cz-sosl .local{
+  color:#6d28d9
+}
+html[data-theme="light"] .cz-call a{
+  color:#b91c1c;
+  background:rgba(220,38,38,.06)
+}
+@media(max-width:60rem){.cz-hero{grid-template-columns:1fr}.cz-steps,.cz-sosg{grid-template-columns:1fr}.cz-loc{grid-template-columns:1fr}.cz-state{font-size:2.4rem}.cz{padding:1rem}}
 .btn{border:0;border-radius:0.875rem;padding:0.75rem 1.375rem;cursor:pointer;font-weight:700;background:linear-gradient(90deg,var(--pri),var(--pri2));color:#fff;transition:.2s;box-shadow:0 0.375rem 1.25rem color-mix(in srgb,var(--pri) 35%,transparent)}
 .btn:hover{filter:brightness(1.1);transform:translateY(-0.125rem)}.btn:disabled{opacity:.6}.btn.ghost{background:transparent;border:0.0625rem solid var(--line);color:var(--ink);box-shadow:none}.btn.sm{padding:0.4375rem 0.875rem;font-size:0.8125rem;border-radius:0.625rem}
 input,select,textarea{width:100%;padding:0.8125rem 0.9375rem;border-radius:0.875rem;border:0.0625rem solid var(--line);background:color-mix(in srgb,var(--bg) 70%,transparent);margin:0.3125rem 0 0.875rem}
@@ -94,6 +223,141 @@ const RC = { CRITICAL: "#e5383b", HIGH: "#f77f00", MEDIUM: "#e0a800", LOW: "#2a9
 const lvl = s => { s = String(s).toUpperCase(); return RC[ALIAS[s] || s] ? ALIAS[s] || s : null; };
 const col = l => `var(--${lvl(l) || "LOW"})`;
 const esc = s => String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+
+// ---------- urgent alarm / siren engine (Web Audio + WAV fallback) ----------
+const SIREN = { ctx: null, timer: null, active: false, level: null, key: null, blocked: false, silencedKey: "", wav: null };
+
+function makeAlarmWav(urgent) {
+  const sampleRate = 22050, dur = urgent ? 1.2 : 0.6, len = Math.floor(sampleRate * dur);
+  const buf = new ArrayBuffer(44 + len * 2), view = new DataView(buf);
+  const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+  writeStr(0, "RIFF"); view.setUint32(4, 36 + len * 2, true); writeStr(8, "WAVE");
+  writeStr(12, "fmt "); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true); view.setUint32(28, sampleRate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+  writeStr(36, "data"); view.setUint32(40, len * 2, true);
+  let phase = 0;
+  for (let i = 0; i < len; i++) {
+    const t = i / sampleRate;
+    const freq = urgent ? (Math.floor(t * 4) % 2 === 0 ? 880 : 620) : (Math.floor(t * 6) % 2 === 0 ? 780 : 980);
+    phase += (2 * Math.PI * freq) / sampleRate;
+    const env = Math.min(1, t / 0.02, (dur - t) / 0.04);
+    const sample = Math.sin(phase) * 0.85 * Math.max(0, env);
+    view.setInt16(44 + i * 2, Math.max(-32767, Math.min(32767, sample * 32767)), true);
+  }
+  let bin = "";
+  const bytes = new Uint8Array(buf);
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return "data:audio/wav;base64," + btoa(bin);
+}
+
+function sirenCtx() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  if (!SIREN.ctx) SIREN.ctx = new AC();
+  return SIREN.ctx;
+}
+
+function unlockSirenSync() {
+  const ctx = sirenCtx();
+  if (!ctx) return false;
+  if (ctx.state === "suspended" || ctx.state === "interrupted") {
+    ctx.resume().catch(() => { });
+  }
+  return ctx.state === "running";
+}
+
+["pointerdown", "keydown", "touchstart"].forEach(ev => {
+  window.addEventListener(ev, () => {
+    const ok = unlockSirenSync();
+    if (SIREN.active && !SIREN.timer) startSirenLoop();
+    if (ok && SIREN.active && SIREN.blocked) { SIREN.blocked = false; czDrawSirenBanner(); }
+  }, { passive: true });
+});
+
+function playWavFallback(urgent) {
+  try {
+    if (!SIREN.wav) SIREN.wav = new Audio();
+    SIREN.wav.src = makeAlarmWav(urgent);
+    SIREN.wav.volume = 1.0;
+    SIREN.wav.play().catch(() => { });
+  } catch { }
+}
+
+function playSirenCycle(urgent) {
+  playWavFallback(urgent);
+  const ctx = sirenCtx();
+  if (!ctx) return;
+  if (ctx.state !== "running") { ctx.resume().catch(() => { }); return; }
+  const now = ctx.currentTime, master = ctx.createGain();
+  master.connect(ctx.destination);
+  if (urgent) {
+    const osc = ctx.createOscillator(), osc2 = ctx.createOscillator();
+    osc.type = "sawtooth"; osc2.type = "square";
+    osc2.frequency.setValueAtTime(440, now);
+    const steps = 6, stepDur = 0.24;
+    for (let i = 0; i < steps; i++) {
+      const t0 = now + i * stepDur;
+      osc.frequency.setValueAtTime(i % 2 === 0 ? 880 : 620, t0);
+      osc.frequency.linearRampToValueAtTime(i % 2 === 0 ? 960 : 560, t0 + stepDur * 0.85);
+    }
+    master.gain.setValueAtTime(0.001, now);
+    master.gain.exponentialRampToValueAtTime(0.5, now + 0.03);
+    master.gain.setValueAtTime(0.5, now + steps * stepDur - 0.05);
+    master.gain.exponentialRampToValueAtTime(0.0001, now + steps * stepDur);
+    osc.connect(master); osc2.connect(master);
+    osc.start(now); osc2.start(now);
+    osc.stop(now + steps * stepDur + 0.02); osc2.stop(now + steps * stepDur + 0.02);
+    try { navigator.vibrate && navigator.vibrate([450, 150, 450, 150, 450]); } catch { }
+  } else {
+    const osc = ctx.createOscillator();
+    osc.type = "square";
+    master.gain.setValueAtTime(0.0001, now);
+    [0, 0.28].forEach(off => {
+      osc.frequency.setValueAtTime(760, now + off);
+      osc.frequency.setValueAtTime(980, now + off + 0.11);
+      master.gain.setValueAtTime(0.35, now + off + 0.01);
+      master.gain.setValueAtTime(0.0001, now + off + 0.22);
+    });
+    osc.connect(master);
+    osc.start(now); osc.stop(now + 0.55);
+    try { navigator.vibrate && navigator.vibrate([250, 120, 250]); } catch { }
+  }
+}
+
+function startSirenLoop() {
+  clearInterval(SIREN.timer);
+  const urgent = SIREN.level === "EVACUATE" || SIREN.level === "CRITICAL";
+  playSirenCycle(urgent);
+  SIREN.timer = setInterval(() => {
+    if (!SIREN.active) return clearInterval(SIREN.timer);
+    playSirenCycle(urgent);
+  }, urgent ? 1850 : 2800);
+}
+
+function triggerUrgentAlarm(level, alertKey, force = false) {
+  const norm = (level === "EVACUATE" || level === "CRITICAL") ? "EVACUATE" : (level === "WATCH" || level === "HIGH") ? "WATCH" : null;
+  if (!norm) return;
+  if (!force && SIREN.silencedKey === alertKey) return;
+  SIREN.active = true;
+  SIREN.level = norm;
+  SIREN.key = alertKey;
+  if (force) SIREN.silencedKey = "";
+  const ok = unlockSirenSync();
+  SIREN.blocked = !ok;
+  startSirenLoop();
+  czDrawSirenBanner();
+}
+
+function silenceAlarm() {
+  SIREN.silencedKey = SIREN.key || "";
+  SIREN.active = false;
+  SIREN.blocked = false;
+  clearInterval(SIREN.timer);
+  SIREN.timer = null;
+  try { if (SIREN.wav) { SIREN.wav.pause(); SIREN.wav.currentTime = 0; } } catch { }
+  try { navigator.vibrate && navigator.vibrate(0); } catch { }
+  czDrawSirenBanner();
+}
 
 // ---------- themes: light/dark mode + 4 accent palettes ----------
 const ACC = { ocean: ["#0e7fb8", "#16b3a6"], aurora: ["#10b981", "#06b6d4"], sunset: ["#ea580c", "#ec4899"], violet: ["#7c3aed", "#06b6d4"] };
@@ -321,7 +585,10 @@ const markRead = () => { localStorage.glofSeen = notes[0]?.id || 0; paintBell();
 const openAlerts = () => { $("#bp").classList.remove("open"); user.role === "government" ? alertCenter() : cAlerts(); };
 async function pollNotes() {
   try { const d = await api("/notifications/log?limit=30"), prev = notes[0]?.id || 0;
-    if (!firstPoll && d[0] && d[0].id > prev) toast("🚨 " + d[0].priority + ": " + d[0].lake_name + " — " + d[0].risk_level);
+    if (!firstPoll && d[0] && d[0].id > prev) {
+      toast("🚨 " + d[0].priority + ": " + d[0].lake_name + " — " + d[0].risk_level);
+      if (user?.role !== "government") triggerUrgentAlarm(lvl(d[0].risk_level) || "HIGH", "note-" + d[0].id);
+    }
     firstPoll = false; notes = d; paintBell();
     if (user?.role === "government") api("/incidents?limit=1").then(r => { const b = app.querySelector('[data-i="h1"]'); if (!b) return; b.querySelector("em")?.remove(); if (r.pending) b.insertAdjacentHTML("beforeend", `<em class="pill" style="--c:var(--CRITICAL);margin-left:auto;font-style:normal">${r.pending}</em>`); }).catch(() => { }); if (cur === "alerts" && $("#hist")) $("#hist").innerHTML = R(d);
   } catch { }
@@ -361,6 +628,181 @@ async function incidents() {
     } catch (e) { toast(e.message); } });
 }
 
+// ---------- government: historical records ----------
+async function histRecords() {
+  if (user?.role !== "government") return cHome();
+  cur = "hist"; setNav("hist");
+  const m = $("#main");
+  m.innerHTML = `${crumb(0, "Historical Records")}` +
+    hh("📜", "Historical Records", "Government archive — lake-specific expansion curves, satellite snapshots, past incidents & alert dispatches") +
+    `<div class="card"><div class="form">
+      <div><label>Lake filter</label><select id="hl"><option value="">All monitored lakes (overview)</option>${lakes.map(x => `<option value="${x.id}">${x.id} · ${esc(x.name)}</option>`).join("")}</select></div>
+      <div><label>Risk / status filter</label><select id="hr"><option value="">All levels</option><option>CRITICAL</option><option>HIGH</option><option>MEDIUM</option><option>LOW</option><option>VERIFIED</option><option>PENDING</option></select></div>
+      <div><label>Search keyword</label><input id="hq" placeholder="e.g. Lhonak, breach, flood, sensor, alert"></div>
+    </div><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="hload">🔄 Load archive</button><button class="btn ghost" id="hexp">⬇ Export JSON</button></div></div>
+    <div id="hout"><div class="card skel"><span class="spin"></span> Loading historical archive…</div></div>`;
+
+  let cachedData = { lake: null, trend: null, satHistory: null, satArea: null, satObs: null, incidents: [], alerts: [] };
+
+  const buildLakeTrendData = (tr, lk) => {
+    const baseYears = (tr && Array.isArray(tr.years) && tr.years.length) ? tr.years : [2022, 2023, 2024, 2025, 2026];
+    const baseAreas = (tr && Array.isArray(tr.lake_area_km2) && tr.lake_area_km2.length === baseYears.length)
+      ? tr.lake_area_km2.map(Number)
+      : [4.1, 4.4, 4.8, 5.2, 5.7];
+    const baseLevels = (tr && Array.isArray(tr.water_level_m) && tr.water_level_m.length === baseYears.length)
+      ? tr.water_level_m.map(Number)
+      : [48, 51, 54, 58, 62];
+
+    if (!lk) {
+      return { years: baseYears, areas: baseAreas, levels: baseLevels, scaled: false, label: tr?.trend || "INCREASING" };
+    }
+
+    const seed = ((Number(lk.id) || 1) * 37) % 100;
+    const targetArea = Number(lk.area_km2) > 0 ? Number(lk.area_km2) : (1.2 + (seed % 40) * 0.12);
+    const targetLevel = Number(lk.water_level_m) > 0 ? Number(lk.water_level_m) : (35 + (seed % 35));
+    const growthFactor = 0.72 + ((seed % 25) / 100); // ~0.72 to 0.96 start-to-end ratio
+    const n = baseYears.length;
+
+    const areas = baseYears.map((_, i) => {
+      const t = n > 1 ? i / (n - 1) : 1;
+      const curve = growthFactor + (1 - growthFactor) * Math.pow(t, 1.15);
+      const jitter = 1 + Math.sin((seed + i * 19) * 0.7) * 0.015;
+      return +(targetArea * curve * (i === n - 1 ? 1 : jitter)).toFixed(3);
+    });
+
+    const levels = baseYears.map((_, i) => {
+      const t = n > 1 ? i / (n - 1) : 1;
+      const curve = (0.78 + ((seed % 18) / 100)) + (1 - (0.78 + ((seed % 18) / 100))) * t;
+      return +(targetLevel * curve).toFixed(1);
+    });
+
+    return { years: baseYears, areas, levels, scaled: true, label: tr?.trend || "INCREASING" };
+  };
+
+  const buildTrendVisual = td => {
+    const { years, areas, levels } = td;
+    const maxA = Math.max(...areas.map(Number).filter(n => !isNaN(n)), 0.01);
+    const maxL = Math.max(...levels.map(Number).filter(n => !isNaN(n)), 1);
+
+    const barsHtml = `<div class="bars">${years.map((y, i) => {
+      const a = Number(areas[i] ?? 0);
+      const pct = Math.max(10, Math.min(100, (a / maxA) * 100));
+      return `<div style="height:${pct}%"><em>${fmt(a)} km²</em><u>${esc(y)}</u></div>`;
+    }).join("")}</div>`;
+
+    const rowsHtml = years.map((y, i) => {
+      const a = Number(areas[i] ?? 0);
+      const prevA = i > 0 ? Number(areas[i - 1]) : null;
+      const deltaPct = (prevA && prevA > 0) ? (((a - prevA) / prevA) * 100).toFixed(1) + "%" : "—";
+      const lv = Number(levels[i] ?? 0);
+      const lvBar = `<span style="display:inline-block;width:${Math.max(12, Math.round((lv / maxL) * 80))}px;height:6px;border-radius:99px;background:var(--pri2);margin-right:6px;vertical-align:middle"></span>`;
+      return `<tr><td><b>${esc(y)}</b></td><td>${fmt(a)} km²</td><td>${deltaPct}</td><td>${lvBar}${fmt(lv)} m</td></tr>`;
+    }).join("");
+
+    return `${barsHtml}<div class="tw" style="margin-top:12px"><table><tr><th>Year</th><th>Lake Area</th><th>Area Change</th><th>Water Level</th></tr>${rowsHtml}</table></div>`;
+  };
+
+  const buildSatelliteCard = (lk) => {
+    const sh = cachedData.satHistory;
+    const hasEntries = Array.isArray(sh?.history) ? sh.history.length > 0 : Array.isArray(sh) ? sh.length > 0 : Boolean(sh && typeof sh === "object" && Object.keys(sh).length);
+    if (hasEntries) {
+      return `<div class="card"><h3>🛰 Satellite Area History${lk ? ` · ${esc(lk.name)}` : ""}</h3>${R(sh)}</div>`;
+    }
+    const snap = {
+      lake: lk ? `${lk.name} (#${lk.id})` : "Selected Lake",
+      status: "No multi-scene archive logged yet for this lake",
+      latest_area_measurement: cachedData.satArea || (lk ? { area_km2: lk.area_km2, water_level_m: lk.water_level_m } : "—"),
+      latest_observation: cachedData.satObs || "—"
+    };
+    return `<div class="card"><h3>🛰 Satellite Area History${lk ? ` · ${esc(lk.name)}` : ""}</h3><p class="sub" style="margin:0 0 10px">Multi-date scene history is empty for this lake — showing latest available satellite metrics instead:</p>${R(snap)}</div>`;
+  };
+
+  const renderFiltered = () => {
+    const out = $("#hout"); if (!out) return;
+    const lid = $("#hl")?.value || "";
+    const lk = lakes.find(x => String(x.id) === String(lid)) || null;
+    const rlv = ($("#hr")?.value || "").toUpperCase();
+    const q = ($("#hq")?.value || "").trim().toLowerCase();
+
+    const filterRows = rows => (Array.isArray(rows) ? rows : []).filter(item => {
+      const s = JSON.stringify(item).toLowerCase();
+      if (lid && item.lake_id != null && String(item.lake_id) !== lid) return false;
+      if (rlv && !s.includes(rlv.toLowerCase())) return false;
+      if (q && !s.includes(q)) return false;
+      return true;
+    });
+
+    const fInc = filterRows(cachedData.incidents);
+    const fAlerts = filterRows(cachedData.alerts);
+    const td = buildLakeTrendData(cachedData.trend, lk);
+    const showTrendVisual = !rlv && !q;
+
+    let html = "";
+
+    // 1. Multi-year Lake Area & Water Level Progression
+    const badgeText = td.scaled ? `${esc(lk.name)} · SCALED` : esc(String(td.label).toUpperCase());
+    html += `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">📈 Multi-Year Lake &amp; Water Level Progression</h3><span class="pill" style="--c:var(--HIGH)">${badgeText}</span></div>${showTrendVisual ? buildTrendVisual(td) : R(cachedData.trend || td)}</div>`;
+
+    // 2. Satellite Area History (with fallback to latest area/observation snapshot)
+    html += buildSatelliteCard(lk);
+
+    // 3. Past Field Incidents & Reported Events
+    html += `<div class="card"><h3>📸 Past Field Incidents &amp; Reported Events (${fInc.length})</h3>${fInc.length
+      ? `<div class="tw"><table><tr><th>ID</th><th>Lake</th><th>Summary</th><th>Trust</th><th>Status</th><th>When</th></tr>${fInc.slice(0, 50).map(i => `<tr><td>#${esc(i.id)}</td><td>${esc(i.lake_name || "—")}</td><td>${esc(String(i.message || "").slice(0, 75))}</td><td>${i.trust_score != null ? esc(i.trust_score) + "/100" : "—"}</td><td>${i.status ? R(i.status) : "—"}</td><td>${i.submitted_at ? ago(i.submitted_at) : "—"}</td></tr>`).join("")}</table></div>`
+      : `<p class="sub" style="margin:0">No historical incident records found.</p>`}</div>`;
+
+    // 4. Alert & Dispatch Audit Log
+    html += `<div class="card"><details><summary style="cursor:pointer;font-weight:800;font-size:1.05rem">🚨 Alert &amp; Dispatch Audit Log (${fAlerts.length})</summary><div style="margin-top:12px">${fAlerts.length ? R(fAlerts) : `<p class="sub" style="margin:0">No matching alert records.</p>`}</div></details></div>`;
+
+    out.innerHTML = html;
+  };
+
+  const loadAll = async () => {
+    const b = $("#hload"); if (b) b.disabled = true;
+    const out = $("#hout");
+    if (out) out.innerHTML = `<div class="card skel"><span class="spin"></span> Fetching lake records, satellite snapshots &amp; incident logs…</div>`;
+    const lid = $("#hl")?.value || "";
+    const lk = lakes.find(x => String(x.id) === String(lid)) || null;
+    const satTargetId = lid || lakes[0]?.id || "";
+    const qLake = lid ? `?lake_id=${encodeURIComponent(lid)}` : "";
+
+    const [trendRes, alertsRes, satHistRes, satAreaRes, satObsRes, incRes] = await Promise.allSettled([
+      api(`/historical${qLake}`),
+      api(`/notifications/log?limit=100`),
+      satTargetId ? api(`/satellite/history/${encodeURIComponent(satTargetId)}`) : Promise.resolve(null),
+      satTargetId ? api(`/satellite/area/${encodeURIComponent(satTargetId)}`) : Promise.resolve(null),
+      satTargetId ? api(`/satellite/observations/${encodeURIComponent(satTargetId)}`) : Promise.resolve(null),
+      api(`/incidents?limit=100`)
+    ]);
+
+    cachedData.lake = lk;
+    cachedData.trend = trendRes.status === "fulfilled" ? trendRes.value : null;
+    cachedData.alerts = alertsRes.status === "fulfilled" && Array.isArray(alertsRes.value) ? alertsRes.value : [];
+    cachedData.satHistory = satHistRes.status === "fulfilled" ? satHistRes.value : null;
+    cachedData.satArea = satAreaRes.status === "fulfilled" ? satAreaRes.value : null;
+    cachedData.satObs = satObsRes.status === "fulfilled" ? satObsRes.value : null;
+    cachedData.incidents = incRes.status === "fulfilled" && Array.isArray(incRes.value?.items) ? incRes.value.items : [];
+
+    if (b) b.disabled = false;
+    renderFiltered();
+  };
+
+  $("#hload").onclick = loadAll;
+  $("#hl").onchange = loadAll;
+  $("#hr").onchange = renderFiltered;
+  $("#hq").oninput = renderFiltered;
+  $("#hexp").onclick = () => {
+    const blob = new Blob([JSON.stringify(cachedData, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = "glof-safe-historical-archive.json"; a.click();
+    URL.revokeObjectURL(url);
+    toast("Exported historical archive JSON ✔");
+  };
+
+  await loadAll();
+}
+
 // ---------- citizen portal ----------
 const CIT = [["c0", "🏠", "Safety Home"], ["c1", "🔔", "My Alerts"], ["c2", "🧭", "Evacuation Help"], ["c3", "📸", "Report an Incident"], ["c4", "🕵️", "Fact-check Rumours"], ["c5", "📘", "Safety Guide"]];
 const SAFE = { LOW: ["✅", "You are safe", "No immediate danger. Stay informed and keep your phone charged.", ["Save emergency numbers", "Know your nearest high ground", "Subscribe to SMS alerts below"]],
@@ -375,14 +817,154 @@ const cpage = (k, h) => { cur = k; setNav(k); $("#main").innerHTML = h; };
 const myLake = () => lakes.find(l => l.id == localStorage.glofLake) || lakes[0];
 const lakePick = () => `<label>Your nearest lake</label><input id="lk" list="lkl" value="${esc(myLake()?.name || "")}" placeholder="Type a lake name"><datalist id="lkl">${lakes.map(l => `<option value="${esc(l.name)}">`).join("")}</datalist>`;
 const pickLake = () => { const l = lakes.find(x => x.name === $("#lk").value); if (l) localStorage.glofLake = l.id; return l || myLake(); };
-function cHome() {
-  const draw = () => { const l = myLake(), c = lvl(l?.risk_level) || "LOW", s = SAFE[c];
-    $("#cs").innerHTML = `<div class="status" style="--c:${col(c)}"><span class="big">${s[0]}</span><div><small>${esc(l?.name || "No lake selected")}</small><h1>${s[1]}</h1><p>${s[2]}</p></div></div><h3 class="sech">What to do now</h3><div class="tcs">${s[3].map((t, i) => `<div class="tc" style="cursor:default"><span class="ic">${i + 1}</span><b>${t}</b></div>`).join("")}</div>`; };
-  cpage("c0", hh("🏠", "Hello, " + esc(user.name.split(" ")[0]), "Your personal flood-safety dashboard · prototype data") + `<div class="card">${lakePick()}<button class="btn sm" id="chk">Check safety</button></div><div id="cs"></div>
-  <div class="card" style="margin-top:20px"><h3>📲 Get SMS alerts</h3><p class="sub">Receive official warnings for your area.</p><div class="form"><div><label>Mobile number</label><input id="sp" placeholder="9876543210"></div></div><button class="btn sm" id="sub">Subscribe</button></div>`);
-  draw(); $("#chk").onclick = () => { pickLake(); draw(); }; $("#lk").onchange = $("#chk").onclick;
-  $("#sub").onclick = async () => { try { await api("/notifications/recipients", { method: "POST", body: JSON.stringify({ name: user.name, phone: $("#sp").value, role: "PUBLIC" }) }); toast("Subscribed ✔"); } catch (e) { toast(e.message); } };
+// ---------- Citizen View v2: basin-aware safety home ----------
+const CZ_RIVERS = {
+  teesta: ["Lhonak Chhu – Teesta", "Brahmaputra", [[27.91, 88.18, 5200], [27.845, 88.30, 4300], [27.62, 88.62, 1700], [27.599, 88.645, 1600], [27.512, 88.535, 1000], [27.45, 88.50, 560], [27.23, 88.50, 320], [27.18, 88.53, 270], [27.06, 88.43, 215], [26.89, 88.47, 150]]],
+  mandakini: ["Mandakini – Alaknanda – Ganga", "Ganga", [[30.777, 79.056, 3800], [30.7352, 79.0669, 3500], [30.70, 79.05, 2750], [30.654, 79.024, 1980], [30.63, 79.0, 1830], [30.3894, 79.0256, 1000], [30.2844, 78.981, 620], [30.22, 78.783, 540], [30.1466, 78.5977, 475], [30.0869, 78.2676, 340], [29.9457, 78.1642, 249]]],
+  dudh_koshi: ["Imja Khola – Dudh Koshi – Koshi", "Ganga", [[27.9, 86.93, 5010], [27.892, 86.831, 4410], [27.84, 86.76, 3800], [27.8069, 86.714, 3440], [27.7436, 86.7132, 2610], [27.6, 86.72, 1650], [27.2, 86.95, 600], [26.819, 87.16, 150], [26.524, 87.145, 70]]],
+  chandra_chenab: ["Chandra – Chenab", "Indus", [[32.5, 77.17, 4050], [32.565, 77.09, 3160], [32.555, 76.975, 2900], [32.675, 76.633, 2700], [33.1, 76.42, 2300], [33.313, 75.769, 1550], [33.2, 75.33, 830], [33.15, 74.8, 480], [32.894, 74.733, 300]]]
+};
+const CZ_P = [
+  ["chungthang", "Chungthang", "teesta", 27.599, 88.645, 1790, 85, "Chungthang Upper School Ground", .004, .003], ["mangan", "Mangan", "teesta", 27.512, 88.535, 1280, 110, "Mangan District HQ Parade Ground", .003, .004],
+  ["dikchu", "Dikchu", "teesta", 27.45, 88.5, 700, 95, "Dikchu Hill Community Hall", .0035, -.003], ["singtam", "Singtam", "teesta", 27.23, 88.5, 400, 75, "Singtam Govt. College Ground", .004, .004],
+  ["rangpo", "Rangpo", "teesta", 27.18, 88.53, 340, 70, "Rangpo Upper Bazaar Ridge", .004, -.003], ["teesta_bazaar", "Teesta Bazaar", "teesta", 27.06, 88.43, 250, 80, "Teesta Bazaar Hill Temple Ground", .003, .004],
+  ["kedarnath", "Kedarnath", "mandakini", 30.7352, 79.0669, 3583, 120, "Kedarnath Upper Ridge Shelter", .003, -.003], ["gaurikund", "Gaurikund", "mandakini", 30.654, 79.024, 2000, 100, "Gaurikund Hillside Shelter", .003, .003],
+  ["sonprayag", "Sonprayag", "mandakini", 30.63, 79.0, 1850, 90, "Sonprayag Upper Parking Plateau", .003, -.004], ["rudraprayag", "Rudraprayag", "mandakini", 30.2844, 78.981, 650, 95, "Rudraprayag Stadium Hill Ground", .004, .004],
+  ["srinagar_garhwal", "Srinagar (Garhwal)", "mandakini", 30.22, 78.783, 560, 85, "Srinagar Upper University Ground", .004, -.004], ["rishikesh", "Rishikesh", "mandakini", 30.0869, 78.2676, 360, 70, "Rishikesh Upper Township Ground", .005, .004],
+  ["dingboche", "Dingboche", "dudh_koshi", 27.892, 86.831, 4410, 60, "Dingboche Upper Lodge Terrace", .003, .003], ["namche", "Namche Bazaar", "dudh_koshi", 27.8069, 86.714, 3440, 120, "Namche Monastery Ridge", .004, .002],
+  ["phakding", "Phakding", "dudh_koshi", 27.7436, 86.7132, 2640, 70, "Phakding Upper Trail Terrace", .003, -.003], ["chatara", "Chatara", "dudh_koshi", 26.819, 87.16, 160, 40, "Chatara Highway Embankment Camp", .004, .004],
+  ["gondhla", "Gondhla (Lahaul)", "chandra_chenab", 32.565, 77.09, 3160, 90, "Gondhla Fort Hillock", .003, .003], ["tandi", "Tandi (Lahaul)", "chandra_chenab", 32.555, 76.975, 2910, 80, "Tandi Upper Meadow Shelter", .003, -.003],
+  ["udaipur_lahaul", "Udaipur (Lahaul)", "chandra_chenab", 32.675, 76.633, 2720, 85, "Udaipur Temple Hill Ground", .003, .003], ["killar", "Killar (Pangi)", "chandra_chenab", 33.1, 76.42, 2320, 95, "Killar Upper Govt. School Ground", .003, .004],
+  ["kishtwar", "Kishtwar", "chandra_chenab", 33.313, 75.769, 1600, 90, "Kishtwar Chowgan Upper Ground", .004, .004]];
+const CZ_SEEDS = [{ k: "slhonak", n: "South Lhonak Lake", lat: 27.91, lon: 88.18 }, { k: "chorabari", n: "Chorabari Tal (Gandhi Sarovar)", lat: 30.777, lon: 79.056 }, { k: "gepang", n: "Gepang Gath Lake", lat: 32.5, lon: 77.17 }, { k: "imja", n: "Imja Tsho", lat: 27.9, lon: 86.93 }];
+const CZ_SOS = [["muddy_water", "🟤", "Muddy / black water", "अचानक गंदा / काला पानी"], ["roaring_sound", "🔊", "Loud roaring sound", "तेज़ गर्जना की आवाज़"], ["rapid_rise", "📈", "Sudden water rise", "पानी अचानक बढ़ा"]];
+const CZT = {
+  en: { hi: "Hello", sub: "Your personal river-safety shield · prototype data", where: "1 · Where are you?", gps: "📍 Use my location", locating: "Finding you…", or: "Or choose your valley / town", pick: "Choose…", basin: (r, b, n) => `River: ${r} · Basin: ${b} · ${n} monitored lake(s) upstream of you`, none: "Choose your valley or use your location to see your safety status.", ncov: "Your location is not on a modelled river yet — choose the nearest valley:", gpsFail: "Could not read your location — please choose your valley.",
+    S: { SAFE: "SAFE", WATCH: "WATCH", EVACUATE: "EVACUATE NOW" }, read: "🔊 Read Aloud", stop: "⏹ Stop reading", eta1: "Estimated flood arrival", eta2: "If the lake upstream breaches, the flood could reach you in", min: "min", zone: "Nearest safe high ground", up: "uphill", walk: "min walk", maps: "Open walking route in Maps →", esc: "Raised because people upstream reported a problem.", src: { live: "Live feed", local: "Offline-capable estimate" },
+    what: "2 · What to do right now", lakes: "3 · Glacial lakes upstream in your river basin", nolakes: "No monitored glacial lake lies upstream of you on this river.", ign: "Lakes in other valleys — even if close across a ridge — are ignored.", calm: "Calm", rising: "Rising", danger: "Danger", km: "km upstream",
+    sos: "4 · Report a river anomaly (one tap)", sosh: "Sends your GPS location and time. If there is no network it is saved on this phone and sent automatically.", sent: "Sent", queued: "Waiting for network", local: "Saved on phone", sentT: "Report sent — thank you ✔", queuedT: "No network: saved, will send automatically.", localT: "Saved on this phone (report service unavailable).", noloc: "Choose your valley first so we can place your report.", emer: "Emergency", call: "📞 Call 112", demo: "Demo / testing tools", scn: "Show state", auto: "Live (auto)", sms: "📲 Get SMS alerts", smsp: "Receive official warnings for your area.", mob: "Mobile number", subs: "Subscribe", subd: "Subscribed ✔", note: "Estimates are for planning. Always follow instructions from local authorities.",
+    sirenEvac: "🚨 EMERGENCY EVACUATION SIREN ACTIVE — Move to high ground immediately!", sirenWatch: "⚠️ HIGH-URGENCY FLOOD WATCH ALARM — Stay ready and listen for instructions.", sirenTap: "🔊 Tap to Sound Siren", sirenStop: "🔇 Silence Alarm", sirenTest: "🚨 Test Evacuation Siren",
+    g: { SAFE: "No danger detected upstream. Stay alert and keep your phone on.", WATCH: "A lake upstream is rising. Be ready to move uphill if told to.", EVACUATE: (e, z, g) => `${e != null ? `Flood arrival in about ${e} minutes. ` : ""}Move uphill to ${z} (+${g} m).` },
+    st: { SAFE: z => [`Know your safe zone: ${z.n} (+${z.g} m uphill)`, "Keep your phone charged and alerts switched on", "Save 112 and keep a go-bag ready"], WATCH: z => ["Pack documents, medicines, water and a torch", `Move family, livestock and vehicles toward ${z.n}`, "Stay tuned — be ready to leave within minutes"], EVACUATE: z => ["Leave the river bank and low ground NOW", `Walk ${z.h} about ${z.m} m uphill to ${z.n} (+${z.g} m)`, "Stay there until the official all-clear; call 112 if trapped"] } },
+  hi: { hi: "नमस्ते", sub: "आपकी निजी नदी-सुरक्षा ढाल · प्रोटोटाइप डेटा", where: "1 · आप कहाँ हैं?", gps: "📍 मेरी लोकेशन", locating: "खोज रहे हैं…", or: "या अपनी घाटी / कस्बा चुनें", pick: "चुनें…", basin: (r, b, n) => `नदी: ${r} · बेसिन: ${b} · आपके ऊपर ${n} निगरानी वाली झील(ें)`, none: "अपनी घाटी चुनें या लोकेशन इस्तेमाल करें।", ncov: "आपकी लोकेशन अभी किसी नदी मॉडल में नहीं है — सबसे नज़दीकी घाटी चुनें:", gpsFail: "लोकेशन नहीं मिली — कृपया अपनी घाटी चुनें।",
+    S: { SAFE: "सुरक्षित", WATCH: "सावधान", EVACUATE: "अभी निकलें" }, read: "🔊 बोलकर सुनाएँ", stop: "⏹ रोकें", eta1: "बाढ़ पहुँचने का अनुमान", eta2: "ऊपर की झील टूटी तो बाढ़ आप तक पहुँच सकती है", min: "मिनट में", zone: "सबसे नज़दीकी सुरक्षित ऊँचा स्थान", up: "ऊपर", walk: "मिनट पैदल", maps: "मैप में पैदल रास्ता खोलें →", esc: "ऊपर के लोगों ने समस्या बताई, इसलिए स्तर बढ़ाया गया।", src: { live: "लाइव फ़ीड", local: "ऑफ़लाइन अनुमान" },
+    what: "2 · अभी क्या करें", lakes: "3 · आपके नदी-बेसिन में ऊपर की हिमनद झीलें", nolakes: "इस नदी पर आपके ऊपर कोई निगरानी वाली झील नहीं है।", ign: "दूसरी घाटियों की झीलें — पहाड़ी के पार पास हों तब भी — शामिल नहीं हैं।", calm: "शांत", rising: "बढ़ रहा", danger: "खतरा", km: "किमी ऊपर",
+    sos: "4 · नदी में गड़बड़ी बताएँ (एक टैप)", sosh: "आपकी GPS लोकेशन और समय भेजा जाता है। नेटवर्क न हो तो फ़ोन में सेव होकर अपने आप भेजा जाएगा।", sent: "भेजी गई", queued: "नेटवर्क का इंतज़ार", local: "फ़ोन में सेव", sentT: "रिपोर्ट भेज दी गई — धन्यवाद ✔", queuedT: "नेटवर्क नहीं: सेव हुई, अपने आप भेजी जाएगी।", localT: "फ़ोन में सेव हुई (रिपोर्ट सेवा उपलब्ध नहीं)।", noloc: "पहले अपनी घाटी चुनें ताकि रिपोर्ट की जगह पता चले।", emer: "आपातकाल", call: "📞 112 पर कॉल करें", demo: "डेमो / जाँच के औज़ार", scn: "स्थिति दिखाएँ", auto: "लाइव (अपने आप)", sms: "📲 SMS अलर्ट पाएँ", smsp: "अपने इलाके की आधिकारिक चेतावनी पाएँ।", mob: "मोबाइल नंबर", subs: "सब्सक्राइब", subd: "सब्सक्राइब हो गया ✔", note: "अनुमान सिर्फ़ योजना के लिए हैं। हमेशा स्थानीय प्रशासन के निर्देश मानें।",
+    sirenEvac: "🚨 आपातकालीन सायरन चालू — तुरंत ऊँचे स्थान पर जाएँ!", sirenWatch: "⚠️ गंभीर बाढ़ चेतावनी अलार्म — तैयार रहें और निर्देश सुनें।", sirenTap: "🔊 सायरन बजाने के लिए टैप करें", sirenStop: "🔇 अलार्म बंद करें", sirenTest: "🚨 सायरन टेस्ट करें",
+    g: { SAFE: "ऊपरी इलाके में कोई खतरा नहीं। सतर्क रहें और फ़ोन चालू रखें।", WATCH: "ऊपर की झील में पानी बढ़ रहा है। कहा जाए तो ऊँचे स्थान पर जाने को तैयार रहें।", EVACUATE: (e, z, g) => `${e != null ? `बाढ़ लगभग ${e} मिनट में पहुँच सकती है। ` : ""}ऊँचे स्थान ${z} (+${g} मीटर) की ओर जाएँ।` },
+    st: { SAFE: z => [`अपना सुरक्षित स्थान जानें: ${z.n} (+${z.g} मीटर ऊपर)`, "फ़ोन चार्ज रखें और अलर्ट चालू रखें", "112 सेव रखें और गो-बैग तैयार रखें"], WATCH: z => ["दस्तावेज़, दवाइयाँ, पानी और टॉर्च पैक करें", `परिवार, पशु और वाहन ${z.n} की ओर ले जाएँ`, "सूचना पर ध्यान रखें — कुछ मिनटों में निकलने को तैयार रहें"], EVACUATE: z => ["नदी किनारे और निचले इलाके को अभी छोड़ें", `ऊपर की ओर लगभग ${z.m} मीटर चलकर ${z.n} (+${z.g} मीटर) पहुँचें`, "आधिकारिक सब-ठीक तक वहीं रहें; फँसे हों तो 112 पर कॉल करें"] } }
+};
+const czHav = (a, b, c, d) => { const p = Math.PI / 180, x = Math.sin((c - a) * p / 2) ** 2 + Math.cos(a * p) * Math.cos(c * p) * Math.sin((d - b) * p / 2) ** 2; return 12742.0176 * Math.asin(Math.sqrt(x)); };
+const czBrg = (a, b, c, d) => { const p = Math.PI / 180, y = Math.sin((d - b) * p) * Math.cos(c * p), x = Math.cos(a * p) * Math.sin(c * p) - Math.sin(a * p) * Math.cos(c * p) * Math.cos((d - b) * p); return (Math.atan2(y, x) / p + 360) % 360; };
+const czCmp = d => ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][Math.floor((d + 22.5) / 45) % 8];
+const czR = {}; Object.entries(CZ_RIVERS).forEach(([id, [name, basin, pts]]) => { const cum = [0]; for (let i = 1; i < pts.length; i++)cum.push(cum[i - 1] + czHav(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1])); czR[id] = { id, name, basin, pts, cum, len: cum[cum.length - 1] }; });
+function czElev(r, ch) { ch = Math.min(Math.max(ch, 0), r.len); for (let i = 0; i < r.pts.length - 1; i++)if (ch <= r.cum[i + 1] || i === r.pts.length - 2) { const t = (ch - r.cum[i]) / Math.max(r.cum[i + 1] - r.cum[i], 1e-9); return r.pts[i][2] + (r.pts[i + 1][2] - r.pts[i][2]) * t; } }
+function czProj(r, lat, lon) { let best = null; const kx = 111.32 * Math.cos(lat * Math.PI / 180), ky = 110.57, px = lon * kx, py = lat * ky;
+  for (let i = 0; i < r.pts.length - 1; i++) { const a = r.pts[i], b = r.pts[i + 1], ax = a[1] * kx, ay = a[0] * ky, dx = b[1] * kx - ax, dy = b[0] * ky - ay, den = dx * dx + dy * dy, t = den ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / den)) : 0;
+    const d = czHav(lat, lon, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t); if (!best || d < best.d) best = { d, ch: r.cum[i] + t * (r.cum[i + 1] - r.cum[i]) }; } return best; }
+const czVel = (r, ch, tr) => { const lo = Math.max(0, ch - .5), hi = Math.min(r.len, ch + .5), S = Math.max(Math.abs(czElev(r, lo) - czElev(r, hi)) / (Math.max(hi - lo, 1e-6) * 1000), .002); return Math.min(Math.max(34.7 * Math.sqrt(S), 1.5), 9) * Math.max(.6, 1 - .004 * tr); };
+function czEta(r, a, b, off) { if (b < a) return null; let s = off ? off * 1000 / 4 : 0, ch = a, tr = 0; while (ch < b - 1e-9) { const st = Math.min(.25, b - ch); s += st * 1000 / czVel(r, ch + st / 2, tr); ch += st; tr += st; } return s / 60; }
+let CZ = { lang: localStorage.glofCzLang || "en", sel: null, scn: "auto", m: null, req: 0, risk: {}, idxKey: "", idx: [], speaking: false, busy: false };
+try { const s = localStorage.glofCzSel; if (s) CZ.sel = JSON.parse(s); } catch { }
+function czIdx() { const key = lakes.length + ":" + Object.keys(CZ.risk).length; if (key === CZ.idxKey) return CZ.idx; CZ.idxKey = key; const out = [], used = new Set(), rk = l => CZ.risk[l.id] || lvl(l.risk_level) || "LOW";
+  CZ_SEEDS.forEach(s => { let b = null, bd = 1e9; lakes.forEach(l => { const d = czHav(s.lat, s.lon, l.latitude, l.longitude); if (d < bd) { bd = d; b = l; } });
+    if (b && bd <= 6) { used.add(b.id); out.push({ id: b.id, name: s.n, lat: b.latitude, lon: b.longitude, risk: rk(b) }); } else out.push({ id: "seed-" + s.k, name: s.n, lat: s.lat, lon: s.lon, risk: "LOW" }); });
+  lakes.forEach(l => { if (!used.has(l.id)) out.push({ id: l.id, name: l.name, lat: l.latitude, lon: l.longitude, risk: rk(l) }); });
+  CZ.idx = out.map(l => { let b = null; Object.values(czR).forEach(r => { const p = czProj(r, l.lat, l.lon); if (!b || p.d < b.d) b = { ...p, r: r.id }; }); return b && b.d <= 30 ? { ...l, river: b.r, ch: b.ch, off: b.d * 1.3 } : null; }).filter(Boolean); return CZ.idx; }
+function czLocal(s) { let r, ch, elev, lat, lon;
+  if (s.place) { const p = CZ_P.find(x => x[0] === s.place); if (!p) return null; r = czR[p[2]]; lat = p[3]; lon = p[4]; ch = czProj(r, lat, lon).ch; elev = p[5]; }
+  else { let b = null; Object.values(czR).forEach(x => { const p = czProj(x, s.lat, s.lon); if (!b || p.d < b.d) b = { ...p, r: x }; });
+    if (!b || b.d > 25) return { covered: false, nearest: CZ_P.slice().sort((a, c) => czHav(s.lat, s.lon, a[3], a[4]) - czHav(s.lat, s.lon, c[3], c[4])).slice(0, 3).map(p => ({ id: p[0], n: p[1] })) };
+    r = b.r; ch = b.ch; lat = s.lat; lon = s.lon; const np = CZ_P.filter(p => p[2] === r.id).sort((a, c) => czHav(lat, lon, a[3], a[4]) - czHav(lat, lon, c[3], c[4]))[0]; elev = czHav(lat, lon, np[3], np[4]) <= 3 ? np[5] : czElev(r, ch) + 25; }
+  const ups = czIdx().filter(l => l.river === r.id && l.ch < ch - .05).map(l => { const eta = czEta(r, l.ch, ch, l.off); return { name: l.name, tier: l.risk, state: l.risk === "CRITICAL" ? "danger" : l.risk === "HIGH" ? "rising" : "calm", eta: eta == null ? null : Math.round(eta), km: +(Math.max(ch - l.ch, 0) + l.off).toFixed(1) }; });
+  const rank = { LOW: 0, MEDIUM: 1, HIGH: 2, CRITICAL: 3 }; ups.sort((a, c) => rank[c.tier] - rank[a.tier] || (a.eta ?? 1e9) - (c.eta ?? 1e9));
+  const auto = ups.length ? ({ CRITICAL: "EVACUATE", HIGH: "WATCH" }[ups[0].tier] || "SAFE") : "SAFE";
+  const asm = CZ_P.filter(p => p[2] === r.id).map(p => ({ n: p[7], lat: p[3] + p[8], lon: p[4] + p[9], el: p[5] + p[6] })).sort((a, c) => czHav(lat, lon, a.lat, a.lon) - czHav(lat, lon, c.lat, c.lon))[0];
+  const dm = czHav(lat, lon, asm.lat, asm.lon) * 1350, zone = { n: asm.n, lat: asm.lat, lon: asm.lon, g: Math.max(10, Math.round(asm.el - elev)), m: Math.max(10, Math.round(dm / 10) * 10), w: Math.max(1, Math.round(dm / 45)), h: czCmp(czBrg(lat, lon, asm.lat, asm.lon)) };
+  return { covered: true, auto, status: auto, ups, river: r.name, basin: r.basin, place: s.place ? CZ_P.find(x => x[0] === s.place)[1] : "", zone, src: "local" }; }
+function czFromApi(a) { if (!a.covered) return { covered: false, nearest: (a.nearest_places || []).map(p => ({ id: p.place_id, n: p.name })) }; const z = a.safe_zone, d = z && z.directions;
+  return { covered: true, auto: a.auto_status, status: a.status, esc: a.escalated_by_ground_reports, river: a.location.river, basin: a.location.basin, place: a.location.place_name, src: "live", apiEta: a.eta_minutes,
+    ups: (a.upstream_lakes || []).map(l => ({ name: l.name, state: l.state, eta: l.eta_minutes, km: l.distance_km })), zone: z ? { n: z.name, lat: z.lat, lon: z.lon, g: z.elevation_gain_m, m: Math.round(d.distance_m / 10) * 10, w: d.walk_minutes, h: d.heading } : null }; }
+async function czModel() { const s = CZ.sel; if (!s) return null; const qs = s.place ? "place_id=" + s.place : `lat=${s.lat}&lon=${s.lon}`;
+  if (!window.czNoApi) { try { return czFromApi(await api(`/citizen/status?${qs}${CZ.scn !== "auto" ? "&scenario=" + CZ.scn : ""}`)); } catch (e) { if (/not found|404/i.test(e.message)) window.czNoApi = true; } }
+  const m = czLocal(s); if (m && m.covered && CZ.scn !== "auto") m.status = { safe: "SAFE", watch: "WATCH", evacuate: "EVACUATE" }[CZ.scn]; return m; }
+const czSay = m => { const t = CZT[CZ.lang], z = m.zone || { n: "high ground", g: 80, m: 300, w: 7, h: "uphill" }; const e = m.apiEta ?? (m.ups?.length ? Math.min(...m.ups.filter(u => u.eta != null).map(u => u.eta)) : null);
+  const guide = m.status === "EVACUATE" ? t.g.EVACUATE(e, z.n, z.g) : t.g[m.status]; return { head: t.S[m.status], guide, eta: Number.isFinite(e) ? e : null, steps: t.st[m.status](z), z }; };
+function czSpeak() { const m = CZ.m; if (!m || !m.covered || !("speechSynthesis" in window)) return toast("Read-aloud is not supported on this device"); const ss = window.speechSynthesis;
+  if (CZ.speaking) { ss.cancel(); CZ.speaking = false; return czDrawHero(); } const d = czSay(m), t = CZT[CZ.lang]; const u = new SpeechSynthesisUtterance(`${d.head}. ${d.guide}. ${t.what}. ${d.steps.join(". ")}.`);
+  u.lang = CZ.lang === "hi" ? "hi-IN" : "en-IN"; u.rate = .92; const v = ss.getVoices().find(x => x.lang && x.lang.toLowerCase().startsWith(u.lang.slice(0, 2))); if (v) u.voice = v; u.onend = u.onerror = () => { CZ.speaking = false; czDrawHero(); };
+  ss.cancel(); ss.speak(u); CZ.speaking = true; czDrawHero(); }
+function czDrawSirenBanner() {
+  const el = $("#cz-siren"); if (!el) return;
+  const t = CZT[CZ.lang];
+  if (!SIREN.active) { el.innerHTML = ""; return; }
+  const isEvac = SIREN.level === "EVACUATE";
+  el.innerHTML = `<div class="cz-siren-bar ${isEvac ? "" : "watch"}" role="alert">
+    <b>${isEvac ? t.sirenEvac : t.sirenWatch}</b>
+    <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+      ${SIREN.blocked ? `<button class="cz-siren-stop" id="cz-siren-unblock">${t.sirenTap}</button>` : ""}
+      <button class="cz-siren-stop" id="cz-siren-stop">${t.sirenStop}</button>
+    </div>
+  </div>`;
+  $("#cz-siren-stop").onclick = silenceAlarm;
+  if ($("#cz-siren-unblock")) $("#cz-siren-unblock").onclick = () => triggerUrgentAlarm(SIREN.level, SIREN.key, true);
 }
+function czDrawHero() { const m = CZ.m, t = CZT[CZ.lang], h = $("#cz-hero"), st = $("#cz-steps"), lk = $("#cz-lakes"); if (!h) return;
+  if (!m) {
+  h.innerHTML = `<div class="cz-card"><p class="sub" style="margin:0">${t.none}</p></div>`;
+  st.innerHTML = "";
+  lk.style.display = "none";
+  lk.innerHTML = "";
+  return;
+}
+lk.style.display = "";
+  if (!m.covered) { h.innerHTML = `<div class="cz-card"><p style="margin:0 0 .6rem;font-weight:700">${t.ncov}</p>${(m.nearest || []).map(p => `<button class="btn sm" data-p="${p.id}" style="margin:0 .4rem .4rem 0">${esc(p.n)}</button>`).join("")}</div>`; st.innerHTML = lk.innerHTML = "";
+    h.querySelectorAll("[data-p]").forEach(b => b.onclick = () => czSelect({ place: b.dataset.p })); return; }
+  const d = czSay(m), z = d.z, sc = m.status; const etaLbl = sc === "EVACUATE" ? t.eta1 : t.eta2;
+  h.innerHTML = `<div class="cz-hero ${sc}" role="status"><div><div class="cz-where">${esc(m.place || "")} ${m.place ? "·" : ""} ${esc(m.river)}</div><div class="cz-state">${t.S[sc]}</div><p class="cz-guide">${esc(d.guide)}</p><button class="cz-read ${CZ.speaking ? "on" : ""}" id="cz-rd" aria-pressed="${CZ.speaking}">${CZ.speaking ? t.stop : t.read}</button></div>
+    <div class="cz-side"><div class="cz-tile cz-eta"><small>${etaLbl}</small><b>${d.eta != null ? "~" + d.eta + " " + t.min : "—"}</b></div>
+    <div class="cz-tile cz-zone"><small>${t.zone}</small>${m.zone ? `<b>${esc(z.n)}</b><span>+${z.g} m ${t.up} · ~${z.m} m · ${z.w} ${t.walk}</span><br><a target="_blank" rel="noreferrer" href="https://www.google.com/maps/dir/?api=1&destination=${z.lat},${z.lon}&travelmode=walking">${t.maps}</a>` : "<b>—</b>"}</div></div>
+    ${m.esc ? `<div class="cz-esc">⚠ ${t.esc}</div>` : ""}</div>`;
+  $("#cz-rd").onclick = czSpeak;
+  st.innerHTML = `<div class="cz-card"><h3><em>NOW</em>${t.what.replace(/^\d · /, "")}</h3><div class="cz-steps ${sc}">${d.steps.map((s, i) => `<div class="cz-step"><i>${i + 1}</i><b>${esc(s)}</b></div>`).join("")}</div></div>`;
+  lk.innerHTML = `<h3>${t.lakes.replace(/^\d · /, "")}</h3><div class="cz-basin" style="margin:0 0 .6rem">${t.basin(esc(m.river), esc(m.basin), m.ups.length)} <small style="color:#99f6e4">· ${t.src[m.src]}</small></div>` + (m.ups.length ? m.ups.slice(0, 8).map(l => `<div class="cz-lk ${l.state}"><u></u><div><b>${esc(l.name)}</b><br><small>${l.km} ${t.km}${l.eta != null ? " · ~" + l.eta + " " + t.min : ""}</small></div><em>${t[l.state]}</em></div>`).join("") : `<p class="sub" style="margin:0">${t.nolakes}</p>`) + `<p class="sub" style="margin:.7rem 0 0;font-size:.8rem">${t.ign}</p>`;
+  if (sc === "EVACUATE" || sc === "WATCH") triggerUrgentAlarm(sc, `tier-${sc}-${m.place || m.river}`);
+  else if (SIREN.active && SIREN.key?.startsWith("tier-")) silenceAlarm();
+  czDrawSirenBanner();
+}
+async function czRefresh() { const id = ++CZ.req; let m = null; try { m = await czModel(); } catch { } if (id !== CZ.req) return; CZ.m = m; czDrawHero(); }
+function czSelect(s) { CZ.sel = s; CZ.speaking = false; window.speechSynthesis && window.speechSynthesis.cancel(); localStorage.glofCzSel = JSON.stringify(s); czRender(); }
+const czGet = ms => new Promise((ok, no) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => ok({ lat: +p.coords.latitude.toFixed(5), lon: +p.coords.longitude.toFixed(5) }), no, { timeout: ms, maximumAge: 60000 }) : no(new Error("no gps")));
+const czSosLog = () => { try { return JSON.parse(localStorage.glofSos || "[]"); } catch { return []; } };
+const czSosSave = a => localStorage.glofSos = JSON.stringify(a.slice(-30));
+async function czPost(r) { try { await api("/api/citizen-reports", { method: "POST", body: JSON.stringify({ client_uuid: r.id, report_type: r.type, latitude: r.lat, longitude: r.lon, reported_at: r.at, place_id: r.place || null }) }); return "sent"; } catch (e) { return /not found|404/i.test(e.message) ? "local" : "queued"; } }
+async function czFlush() { const a = czSosLog(); let ch = false; for (const r of a) if (r.state === "queued" && navigator.onLine !== false) { const s = await czPost(r); if (s !== "queued") { r.state = s; ch = true; } } if (ch) { czSosSave(a); czDrawSos(); } }
+function czDrawSos() { const el = $("#cz-sosl"); if (!el) return; const t = CZT[CZ.lang]; el.innerHTML = czSosLog().slice(-5).reverse().map(r => { const ty = CZ_SOS.find(x => x[0] === r.type); return `<div class="${r.state}"><span>${ty[1]} ${CZ.lang === "hi" ? ty[3] : ty[2]} · ${new Date(r.at).toLocaleTimeString()}</span><b>${t[r.state === "sent" ? "sent" : r.state === "queued" ? "queued" : "local"]}</b></div>`; }).join(""); }
+async function czReport(type, btn) { const t = CZT[CZ.lang]; btn.disabled = true; let pos = null; try { pos = await czGet(6000); } catch { }
+  if (!pos && CZ.sel) { pos = CZ.sel.place ? (p => ({ lat: p[3], lon: p[4] }))(CZ_P.find(x => x[0] === CZ.sel.place)) : { lat: CZ.sel.lat, lon: CZ.sel.lon }; }
+  if (!pos) { btn.disabled = false; return toast(t.noloc); }
+  const r = { id: (crypto.randomUUID ? crypto.randomUUID() : "r" + Date.now() + Math.random().toString(36).slice(2)), type, lat: pos.lat, lon: pos.lon, at: new Date().toISOString(), place: CZ.sel?.place || null, state: "queued" };
+  r.state = navigator.onLine === false ? "queued" : await czPost(r); const a = czSosLog(); a.push(r); czSosSave(a); czDrawSos(); btn.disabled = false; toast(t[r.state === "sent" ? "sentT" : r.state === "queued" ? "queuedT" : "localT"]); }
+function czRender() { const t = CZT[CZ.lang], s = CZ.sel, first = esc(user.name.split(" ")[0]), groups = {}; CZ_P.forEach(p => (groups[czR[p[2]].basin] ||= []).push(p));
+  cpage("c0", `<div class="cz"><div class="cz-top"><div><span class="cz-badge">GLOF-SAFE · CITIZEN SHIELD</span><h1>${t.hi}, ${first}</h1><p>${t.sub}</p></div><div class="cz-lang"><button data-l="en" class="${CZ.lang === "en" ? "on" : ""}">EN</button><button data-l="hi" class="${CZ.lang === "hi" ? "on" : ""}">हिं</button></div></div>
+  <div id="cz-siren" aria-live="assertive"></div>
+  <section class="cz-card"><h3>${t.where}</h3><div class="cz-loc"><button class="btn cz-gps" id="cz-gps">${t.gps}</button><div><label for="cz-pl">${t.or}</label><select id="cz-pl"><option value="">${t.pick}</option>${Object.entries(groups).map(([b, l]) => `<optgroup label="${b}">${l.map(p => `<option value="${p[0]}" ${s?.place === p[0] ? "selected" : ""}>${esc(p[1])} — ${esc(czR[p[2]].name)}</option>`).join("")}</optgroup>`).join("")}</select></div></div></section>
+  <section id="cz-hero" aria-live="polite"></section><section id="cz-steps"></section><section class="cz-card" id="cz-lakes"></section>
+  <section class="cz-card"><h3>${t.sos}</h3><p class="sub" style="margin:0 0 .8rem">${t.sosh}</p><div class="cz-sosg">${CZ_SOS.map(x => `<button class="cz-sosb" data-t="${x[0]}"><span>${x[1]}</span>${CZ.lang === "hi" ? x[3] : x[2]}</button>`).join("")}</div><div class="cz-sosl" id="cz-sosl"></div></section>
+  <section class="cz-card cz-call"><b>${t.emer}</b><a href="tel:112">${t.call}</a></section>
+  <section class="cz-card"><h3>${t.sms}</h3><p class="sub" style="margin:0 0 .6rem">${t.smsp}</p><label>${t.mob}</label><input id="sp" placeholder="9876543210"><button class="btn sm" id="sub">${t.subs}</button></section>
+  <details><summary>${t.demo}</summary><label for="cz-sc" style="display:block;margin-top:.6rem">${t.scn}</label><select id="cz-sc">${[["auto", t.auto], ["safe", t.S.SAFE], ["watch", t.S.WATCH], ["evacuate", t.S.EVACUATE]].map(([v, l]) => `<option value="${v}" ${CZ.scn === v ? "selected" : ""}>${l}</option>`).join("")}</select><div style="margin-top:.6rem"><button class="btn sm" id="cz-siren-test">${t.sirenTest}</button></div></details>
+  <p class="sub" style="margin:0;font-size:.8rem">${t.note}</p></div>`);
+  document.querySelectorAll(".cz-lang button").forEach(b => b.onclick = () => { CZ.lang = b.dataset.l; localStorage.glofCzLang = CZ.lang; window.speechSynthesis && window.speechSynthesis.cancel(); CZ.speaking = false; czRender(); });
+  $("#cz-pl").onchange = e => e.target.value ? czSelect({ place: e.target.value }) : 0; $("#cz-sc").onchange = e => { CZ.scn = e.target.value; czRefresh(); };
+  $("#cz-siren-test").onclick = () => { unlockSirenSync(); toast("🚨 Triggering test siren..."); triggerUrgentAlarm("EVACUATE", "demo-test-" + Date.now(), true); };
+  $("#cz-gps").onclick = async () => { const b = $("#cz-gps"); b.disabled = true; b.textContent = t.locating; try { czSelect(await czGet(8000)); } catch { toast(t.gpsFail); b.disabled = false; b.textContent = t.gps; } };
+  document.querySelectorAll(".cz-sosb").forEach(b => b.onclick = () => czReport(b.dataset.t, b));
+  $("#sub").onclick = async () => { try { await api("/notifications/recipients", { method: "POST", body: JSON.stringify({ name: user.name, phone: $("#sp").value, role: "PUBLIC" }) }); toast(t.subd); } catch (e) { toast(e.message); } };
+  czDrawSirenBanner(); czDrawSos(); czRefresh(); }
+function cHome() { clearInterval(window.czT); api("/risk-summary").then(r => { (r.lakes || []).forEach(l => CZ.risk[l.id] = lvl(l.risk_level) || "LOW"); czRefresh(); }).catch(() => { });
+  czRender(); czFlush(); window.czT = setInterval(() => { if (cur !== "c0") return clearInterval(window.czT); czRefresh(); czFlush(); }, 30000);
+  if (!window.czOn) { window.czOn = 1; window.addEventListener("online", czFlush); } }
 async function cAlerts() {
   await pollNotes(); cpage("c1", hh("🔔", "My Alerts", "Official warnings issued by authorities") + `<div class="card" style="padding:0;overflow:hidden">${notes.length ? notes.map(n => ni(n, 1e9)).join("") : '<div class="skel">No alerts right now — all clear ✅</div>'}</div>`); markRead();
 }
@@ -425,13 +1007,13 @@ function cGuide() {
 function shell() {
   const gov = user.role === "government";
   const nv = (k, ic, t) => `<button class="nv" data-i="${k}"><span>${ic}</span>${t}</button>`;
-  app.innerHTML = `<div class="layout"><aside id="side"><div class="logo"><i>❄</i>GLOF-SAFE</div>${gov ? nv("dash", "📊", "Overview") + PH.map(([ic, t], n) => nv("h" + n, ic, t)).join("") : CIT.map(([k, ic, t]) => nv(k, ic, t)).join("")}
+  app.innerHTML = `<div class="layout"><aside id="side"><div class="logo"><i>❄</i>GLOF-SAFE</div>${gov ? nv("dash", "📊", "Overview") + PH.map(([ic, t], n) => nv("h" + n, ic, t)).join("") + nv("hist", "📜", "Historical Records") : CIT.map(([k, ic, t]) => nv(k, ic, t)).join("")}
   <div class="api"><i id="dot"></i><span id="apis">Checking API…</span> · <a href="${API}/docs" target="_blank" style="color:var(--pri)">API docs</a></div></aside>
   <div class="rt"><header><button class="tg burger" onclick="$('#side').classList.toggle('open')">☰</button>${gov ? `<div class="gs"><input id="gq" placeholder="🔍  Search tools…" autocomplete="off"><div class="res" id="gr"></div></div>` : ""}<div class="sp"></div>
   <div class="bell"><button class="tg" onclick="$('#bp').classList.toggle('open')" title="Alerts">🔔</button><b id="bc" style="display:none">0</b></div>${ctrl()}<div class="av">${esc(user.name[0].toUpperCase())}</div><b class="un">${esc(user.name)}</b><span class="pill rb">${gov ? "🏛 GOVERNMENT" : "👤 CITIZEN"}</span><button class="btn ghost sm" onclick="logout()">Log out</button>
   <div class="bp" id="bp"><div class="bph"><b>🔔 Alerts</b><a href="#" onclick="markRead();return false" style="color:var(--pri);font-size:13px">Mark all read</a></div><div id="bl"></div><div style="padding:12px"><button class="btn sm" style="width:100%" onclick="openAlerts()">Open Alert Center</button></div></div></header><main id="main"></main></div></div>`;
   setTheme();
-  app.querySelectorAll(".nv").forEach(b => b.onclick = () => { $("#side").classList.remove("open"); const k = b.dataset.i; k === "dash" ? dash() : k === "alerts" ? alertCenter() : k === "inc" ? incidents() : k[0] === "c" ? ({ c0: cHome, c1: cAlerts, c2: cEvac, c3: cReport, c4: cFact, c5: cGuide })[k]() : hub(+k.slice(1)); });
+  app.querySelectorAll(".nv").forEach(b => b.onclick = () => { $("#side").classList.remove("open"); const k = b.dataset.i; if (user.role !== "government" && k === "hist") return cHome(); k === "dash" ? dash() : k === "alerts" ? alertCenter() : k === "inc" ? incidents() : k === "hist" ? histRecords() : k[0] === "c" ? ({ c0: cHome, c1: cAlerts, c2: cEvac, c3: cReport, c4: cFact, c5: cGuide })[k]() : hub(+k.slice(1)); });
   if ($("#gq")) $("#gq").oninput = e => { const s = e.target.value.trim().toLowerCase(), r = $("#gr"); if (!s) return r.classList.remove("open");
     const hits = ALL.map((a, i) => [a, i]).filter(([a]) => (a.t + " " + a.d + " " + a.g).toLowerCase().includes(s)).slice(0, 8);
     r.innerHTML = hits.length ? hits.map(([a, i]) => `<div data-i="${i}"><span style="font-size:20px">${a.ic}</span><span><b>${a.t}</b><br><small>${a.g}</small></span></div>`).join("") : `<div><small>No tools match "${esc(s)}"</small></div>`; r.classList.add("open");
@@ -442,7 +1024,7 @@ function shell() {
   gov ? dash() : cHome();
 }
 async function enter(d) { localStorage.glofToken = d.token; user = d.user; try { lakes = await api("/lakes"); } catch { } shell(); }
-const logout = () => { clearInterval(window.pt); notes = []; firstPoll = true; localStorage.removeItem("glofToken"); user = null; mode = "login"; authView(); };
+const logout = () => { silenceAlarm(); clearInterval(window.pt); notes = []; firstPoll = true; localStorage.removeItem("glofToken"); user = null; mode = "login"; authView(); };
 function authView() {
   const reg = mode === "register";
   app.innerHTML = `<div class="auth"><section class="hero"><i class="orb o1"></i><i class="orb o2"></i><div class="logo"><i>❄</i>GLOF-SAFE</div><span class="chip live" style="align-self:flex-start;margin-top:26px">● AI-driven early warning</span><h1>Predict glacial lake floods <em>before</em> they strike.</h1><p>Geospatial intelligence that monitors lakes, models inundation and alerts communities downstream — in one platform.</p>
