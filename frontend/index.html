@@ -333,9 +333,13 @@ function startSirenLoop() {
   const urgent = SIREN.level === "EVACUATE" || SIREN.level === "CRITICAL";
   playSirenCycle(urgent);
   SIREN.timer = setInterval(() => {
-    if (!SIREN.active) return clearInterval(SIREN.timer);
+    if (!SIREN.active) {
+      clearInterval(SIREN.timer);
+      SIREN.timer = null;
+      return;
+    }
     playSirenCycle(urgent);
-  }, urgent ? 1850 : 2800);
+  }, urgent ? 3400 : 4500);
 }
 
 function triggerUrgentAlarm(level, alertKey, force = false) {
@@ -348,6 +352,9 @@ function triggerUrgentAlarm(level, alertKey, force = false) {
   if (force) SIREN.silencedKey = "";
   const ok = unlockSirenSync();
   SIREN.blocked = !ok;
+  if (SIREN.ctx && SIREN.ctx.state === "suspended") {
+    SIREN.ctx.resume().catch(() => { });
+  }
   startSirenLoop();
   czDrawSirenBanner();
 }
@@ -358,7 +365,17 @@ function silenceAlarm() {
   SIREN.blocked = false;
   clearInterval(SIREN.timer);
   SIREN.timer = null;
-  try { if (SIREN.wav) { SIREN.wav.pause(); SIREN.wav.currentTime = 0; } } catch { }
+  try {
+    if (SIREN.wav) {
+      SIREN.wav.pause();
+      SIREN.wav.currentTime = 0;
+    }
+  } catch { }
+  try {
+    if (SIREN.ctx && SIREN.ctx.state === "running") {
+      SIREN.ctx.suspend().catch(() => { });
+    }
+  } catch { }
   try { navigator.vibrate && navigator.vibrate(0); } catch { }
   czDrawSirenBanner();
 }
@@ -642,7 +659,6 @@ async function pollNotes() {
         if (withinRange) {
           toast("🚨 " + latest.priority + ": " + latest.lake_name + " — " + latest.risk_level, () => cAlerts(), "View Alert");
           triggerUrgentAlarm(lvl(latest.risk_level) || "HIGH", "note-" + latest.id);
-          if (cur !== "c1") await cAlerts();
         }
       } else {
         toast("🚨 " + latest.priority + ": " + latest.lake_name + " — " + latest.risk_level, () => alertCenter(), "Alert Center");
