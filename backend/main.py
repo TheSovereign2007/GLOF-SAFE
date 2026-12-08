@@ -204,6 +204,118 @@ def get_risk():
         **risk
     }
 
+import math
+from typing import Optional
+from fastapi import Query
+
+
+def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    r = 6371.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lon2 - lon1)
+    a = (
+        math.sin(dp / 2) ** 2
+        + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    )
+    return 2 * r * math.asin(math.sqrt(a))
+
+
+def attenuate_risk_by_distance(base_risk: Optional[str], distance_km: float) -> str:
+    level = (base_risk or "LOW").strip().upper()
+    if level == "CRITICAL":
+        if distance_km <= 15:
+            return "CRITICAL"
+        if distance_km <= 40:
+            return "HIGH"
+        return "MODERATE"
+    if level == "HIGH":
+        if distance_km <= 12:
+            return "HIGH"
+        if distance_km <= 30:
+            return "MODERATE"
+        return "LOW"
+    if level == "MODERATE":
+        return "MODERATE" if distance_km <= 25 else "LOW"
+    return "LOW"
+
+
+@app.get("/corridor-status")
+def get_corridor_status(
+    river: str = Query(..., description="Specific river corridor or lake/valley keyword"),
+    lat: float = Query(..., description="Downstream town latitude"),
+    lon: float = Query(..., description="Downstream town longitude"),
+    db: Session = Depends(get_db),
+):
+    all_lakes = db.query(GlacialLake).all()
+    normalized_river = river.replace("\u2013", "-").replace("\u2014", "-")
+    keywords = [part.strip().lower() for part in normalized_river.split("-") if part.strip()]
+
+    corridor_lakes = [
+        lake
+        for lake in all_lakes
+        if any(kw in (lake.name or "").lower() for kw in keywords)
+    ]
+
+    # If no lake name contains the river keyword, check lakes within a tight corridor radius (e.g. 60 km)
+    if not corridor_lakes:
+        corridor_lakes = [
+            lake
+            for lake in all_lakes
+            if haversine_km(lake.latitude, lake.longitude, lat, lon) <= 60.0
+        ]
+
+    if not corridor_lakes:
+        return {
+            "status": "LIVE",
+            "river": river,
+            "monitored_lakes_count": 0,
+            "alert_level": "LOW",
+            "action": "NORMAL",
+            "trigger_lake": None,
+            "distance_km": None,
+            "eta_minutes": None,
+        }
+
+    rank = {"LOW": 1, "MODERATE": 2, "HIGH": 3, "CRITICAL": 4}
+    highest_level = "LOW"
+    trigger_lake = None
+    best_dist = None
+
+    for lake in corridor_lakes:
+        dist_km = round(haversine_km(lake.latitude, lake.longitude, lat, lon), 1)
+        raw_risk = lake.risk_level or "LOW"
+        effective_risk = attenuate_risk_by_distance(raw_risk, dist_km)
+
+        if rank.get(effective_risk, 1) > rank.get(highest_level, 1) or (
+            rank.get(effective_risk, 1) == rank.get(highest_level, 1)
+            and best_dist is not None
+            and dist_km < best_dist
+        ):
+            highest_level = effective_risk
+            trigger_lake = lake.name
+            best_dist = dist_km
+
+    eta_minutes = round(best_dist * 4.5) if best_dist is not None else None
+
+    action_map = {
+        "CRITICAL": "EVACUATE_NOW",
+        "HIGH": "PREPARE_EVACUATION",
+        "MODERATE": "WATCH",
+        "LOW": "NORMAL",
+    }
+
+    return {
+        "status": "LIVE",
+        "river": river,
+        "monitored_lakes_count": len(corridor_lakes),
+        "alert_level": highest_level,
+        "action": action_map[highest_level],
+        "trigger_lake": trigger_lake,
+        "distance_km": best_dist,
+        "eta_minutes": eta_minutes,
+    }
+
 from disaster_simulator import simulate_flood
 
 @app.get("/simulate")

@@ -839,19 +839,19 @@ const CZ_P = [
 const CZ_SEEDS = [{ k: "slhonak", n: "South Lhonak Lake", lat: 27.91, lon: 88.18 }, { k: "chorabari", n: "Chorabari Tal (Gandhi Sarovar)", lat: 30.777, lon: 79.056 }, { k: "gepang", n: "Gepang Gath Lake", lat: 32.5, lon: 77.17 }, { k: "imja", n: "Imja Tsho", lat: 27.9, lon: 86.93 }];
 const CZ_SOS = [["muddy_water", "🟤", "Muddy / black water", "अचानक गंदा / काला पानी"], ["roaring_sound", "🔊", "Loud roaring sound", "तेज़ गर्जना की आवाज़"], ["rapid_rise", "📈", "Sudden water rise", "पानी अचानक बढ़ा"]];
 const CZT = {
-  en: { hi: "Hello", sub: "Your personal river-safety shield · prototype data", where: "1 · Where are you?", gps: "📍 Use my location", locating: "Finding you…", or: "Or choose your valley / town", pick: "Choose…", basin: (r, b, n) => `River: ${r} · Basin: ${b} · ${n} monitored lake(s) upstream of you`, none: "Choose your valley or use your location to see your safety status.", ncov: "Your location is not on a modelled river yet — choose the nearest valley:", gpsFail: "Could not read your location — please choose your valley.",
-    S: { SAFE: "SAFE", WATCH: "WATCH", EVACUATE: "EVACUATE NOW" }, read: "🔊 Read Aloud", stop: "⏹ Stop reading", eta1: "Estimated flood arrival", eta2: "If the lake upstream breaches, the flood could reach you in", min: "min", zone: "Nearest safe high ground", up: "uphill", walk: "min walk", maps: "Open walking route in Maps →", esc: "Raised because people upstream reported a problem.", src: { live: "Live feed", local: "Offline-capable estimate" },
-    what: "2 · What to do right now", lakes: "3 · Glacial lakes upstream in your river basin", nolakes: "No monitored glacial lake lies upstream of you on this river.", ign: "Lakes in other valleys — even if close across a ridge — are ignored.", calm: "Calm", rising: "Rising", danger: "Danger", km: "km upstream",
+  en: { hi: "Hello", sub: "GLOF early warning · corridor telemetry", where: "1 · Where are you?", gps: "📍 Use my location", locating: "Finding you…", or: "Or choose your valley / town", pick: "Choose…", basin: (r, b, n) => `River: ${r} · Basin: ${b} · ${n} monitored lake(s) on corridor`, none: "Choose your valley or use your location to see your GLOF status.", ncov: "Your location is not on a modelled river yet — choose the nearest valley:", gpsFail: "Could not read your location — please choose your valley.",
+    S: { SAFE: "SAFE", WATCH: "WATCH", EVACUATE: "EVACUATE NOW" }, read: "🔊 Read Aloud", stop: "⏹ Stop reading", eta1: "Estimated flood arrival", eta2: "If the lake upstream breaches, the flood could reach you in", min: "min", zone: "Nearest safe high ground", up: "uphill", walk: "min walk", maps: "Open walking route in Maps →", esc: "Raised because people upstream reported a problem.", src: { live: "Live corridor feed", local: "Distance-scoped estimate" },
+    what: "2 · What to do right now", lakes: "3 · Glacial lakes along your river corridor", nolakes: "No monitored glacial lake matched along this river corridor.", ign: "Lakes in other valleys or far upstream with attenuated risk are scoped by corridor and distance.", calm: "Calm", rising: "Rising", danger: "Danger", km: "km away",
     sos: "4 · Report a river anomaly (one tap)", sosh: "Sends your GPS location and time. If there is no network it is saved on this phone and sent automatically.", sent: "Sent", queued: "Waiting for network", local: "Saved on phone", sentT: "Report sent — thank you ✔", queuedT: "No network: saved, will send automatically.", localT: "Saved on this phone (report service unavailable).", noloc: "Choose your valley first so we can place your report.", emer: "Emergency", call: "📞 Call 112", demo: "Demo / testing tools", scn: "Show state", auto: "Live (auto)", sms: "📲 Get SMS alerts", smsp: "Receive official warnings for your area.", mob: "Mobile number", subs: "Subscribe", subd: "Subscribed ✔", note: "Estimates are for planning. Always follow instructions from local authorities.",
     sirenEvac: "🚨 EMERGENCY EVACUATION SIREN ACTIVE — Move to high ground immediately!", sirenWatch: "⚠️ HIGH-URGENCY FLOOD WATCH ALARM — Stay ready and listen for instructions.", sirenTap: "🔊 Tap to Sound Siren", sirenStop: "🔇 Silence Alarm", sirenTest: "🚨 Test Evacuation Siren",
-    g: { SAFE: "No danger detected upstream. Stay alert and keep your phone on.", WATCH: "A lake upstream is rising. Be ready to move uphill if told to.", EVACUATE: (e, z, g) => `${e != null ? `Flood arrival in about ${e} minutes. ` : ""}Move uphill to ${z} (+${g} m).` },
+    g: { SAFE: "No active high-severity GLOF threat along this corridor. Stay alert and keep your phone on.", WATCH: "Elevated upstream corridor risk. Be ready to move uphill if told to.", EVACUATE: (e, z, g) => `${e != null ? `Flood arrival in about ${e} minutes. ` : ""}Move uphill to ${z} (+${g} m).` },
     st: { SAFE: z => [`Know your safe zone: ${z.n} (+${z.g} m uphill)`, "Keep your phone charged and alerts switched on", "Save 112 and keep a go-bag ready"], WATCH: z => ["Pack documents, medicines, water and a torch", `Move family, livestock and vehicles toward ${z.n}`, "Stay tuned — be ready to leave within minutes"], EVACUATE: z => ["Leave the river bank and low ground NOW", `Walk ${z.h} about ${z.m} m uphill to ${z.n} (+${z.g} m)`, "Stay there until the official all-clear; call 112 if trapped"] } },
-  hi: { hi: "नमस्ते", sub: "आपकी निजी नदी-सुरक्षा ढाल · प्रोटोटाइप डेटा", where: "1 · आप कहाँ हैं?", gps: "📍 मेरी लोकेशन", locating: "खोज रहे हैं…", or: "या अपनी घाटी / कस्बा चुनें", pick: "चुनें…", basin: (r, b, n) => `नदी: ${r} · बेसिन: ${b} · आपके ऊपर ${n} निगरानी वाली झील(ें)`, none: "अपनी घाटी चुनें या लोकेशन इस्तेमाल करें।", ncov: "आपकी लोकेशन अभी किसी नदी मॉडल में नहीं है — सबसे नज़दीकी घाटी चुनें:", gpsFail: "लोकेशन नहीं मिली — कृपया अपनी घाटी चुनें।",
-    S: { SAFE: "सुरक्षित", WATCH: "सावधान", EVACUATE: "अभी निकलें" }, read: "🔊 बोलकर सुनाएँ", stop: "⏹ रोकें", eta1: "बाढ़ पहुँचने का अनुमान", eta2: "ऊपर की झील टूटी तो बाढ़ आप तक पहुँच सकती है", min: "मिनट में", zone: "सबसे नज़दीकी सुरक्षित ऊँचा स्थान", up: "ऊपर", walk: "मिनट पैदल", maps: "मैप में पैदल रास्ता खोलें →", esc: "ऊपर के लोगों ने समस्या बताई, इसलिए स्तर बढ़ाया गया।", src: { live: "लाइव फ़ीड", local: "ऑफ़लाइन अनुमान" },
-    what: "2 · अभी क्या करें", lakes: "3 · आपके नदी-बेसिन में ऊपर की हिमनद झीलें", nolakes: "इस नदी पर आपके ऊपर कोई निगरानी वाली झील नहीं है।", ign: "दूसरी घाटियों की झीलें — पहाड़ी के पार पास हों तब भी — शामिल नहीं हैं।", calm: "शांत", rising: "बढ़ रहा", danger: "खतरा", km: "किमी ऊपर",
+  hi: { hi: "नमस्ते", sub: "GLOF पूर्व चेतावनी · कॉरिडोर टेलीमेट्री", where: "1 · आप कहाँ हैं?", gps: "📍 मेरी लोकेशन", locating: "खोज रहे हैं…", or: "या अपनी घाटी / कस्बा चुनें", pick: "चुनें…", basin: (r, b, n) => `नदी: ${r} · बेसिन: ${b} · कॉरिडोर पर ${n} निगरानी झील(ें)`, none: "अपनी घाटी चुनें या लोकेशन इस्तेमाल करें।", ncov: "आपकी लोकेशन अभी किसी नदी मॉडल में नहीं है — सबसे नज़दीकी घाटी चुनें:", gpsFail: "लोकेशन नहीं मिली — कृपया अपनी घाटी चुनें।",
+    S: { SAFE: "सुरक्षित", WATCH: "सावधान", EVACUATE: "अभी निकलें" }, read: "🔊 बोलकर सुनाएँ", stop: "⏹ रोकें", eta1: "बाढ़ पहुँचने का अनुमान", eta2: "ऊपर की झील टूटी तो बाढ़ आप तक पहुँच सकती है", min: "मिनट में", zone: "सबसे नज़दीकी सुरक्षित ऊँचा स्थान", up: "ऊपर", walk: "मिनट पैदल", maps: "मैप में पैदल रास्ता खोलें →", esc: "ऊपर के लोगों ने समस्या बताई, इसलिए स्तर बढ़ाया गया।", src: { live: "लाइव फ़ीड", local: "दूरी-आधारित अनुमान" },
+    what: "2 · अभी क्या करें", lakes: "3 · आपके नदी कॉरिडोर की हिमनद झीलें", nolakes: "इस नदी कॉरिडोर पर कोई झील नहीं मिली।", ign: "अन्य घाटियों या दूर की झीलों का जोखिम दूरी के अनुसार घटाया जाता है।", calm: "शांत", rising: "बढ़ रहा", danger: "खतरा", km: "किमी दूर",
     sos: "4 · नदी में गड़बड़ी बताएँ (एक टैप)", sosh: "आपकी GPS लोकेशन और समय भेजा जाता है। नेटवर्क न हो तो फ़ोन में सेव होकर अपने आप भेजा जाएगा।", sent: "भेजी गई", queued: "नेटवर्क का इंतज़ार", local: "फ़ोन में सेव", sentT: "रिपोर्ट भेज दी गई — धन्यवाद ✔", queuedT: "नेटवर्क नहीं: सेव हुई, अपने आप भेजी जाएगी।", localT: "फ़ोन में सेव हुई (रिपोर्ट सेवा उपलब्ध नहीं)।", noloc: "पहले अपनी घाटी चुनें ताकि रिपोर्ट की जगह पता चले।", emer: "आपातकाल", call: "📞 112 पर कॉल करें", demo: "डेमो / जाँच के औज़ार", scn: "स्थिति दिखाएँ", auto: "लाइव (अपने आप)", sms: "📲 SMS अलर्ट पाएँ", smsp: "अपने इलाके की आधिकारिक चेतावनी पाएँ।", mob: "मोबाइल नंबर", subs: "सब्सक्राइब", subd: "सब्सक्राइब हो गया ✔", note: "अनुमान सिर्फ़ योजना के लिए हैं। हमेशा स्थानीय प्रशासन के निर्देश मानें।",
     sirenEvac: "🚨 आपातकालीन सायरन चालू — तुरंत ऊँचे स्थान पर जाएँ!", sirenWatch: "⚠️ गंभीर बाढ़ चेतावनी अलार्म — तैयार रहें और निर्देश सुनें।", sirenTap: "🔊 सायरन बजाने के लिए टैप करें", sirenStop: "🔇 अलार्म बंद करें", sirenTest: "🚨 सायरन टेस्ट करें",
-    g: { SAFE: "ऊपरी इलाके में कोई खतरा नहीं। सतर्क रहें और फ़ोन चालू रखें।", WATCH: "ऊपर की झील में पानी बढ़ रहा है। कहा जाए तो ऊँचे स्थान पर जाने को तैयार रहें।", EVACUATE: (e, z, g) => `${e != null ? `बाढ़ लगभग ${e} मिनट में पहुँच सकती है। ` : ""}ऊँचे स्थान ${z} (+${g} मीटर) की ओर जाएँ।` },
+    g: { SAFE: "इस कॉरिडोर पर कोई गंभीर GLOF खतरा नहीं है। सतर्क रहें और फ़ोन चालू रखें।", WATCH: "ऊपरी कॉरिडोर में जोखिम बढ़ा है। कहा जाए तो ऊँचे स्थान पर जाने को तैयार रहें।", EVACUATE: (e, z, g) => `${e != null ? `बाढ़ लगभग ${e} मिनट में पहुँच सकती है। ` : ""}ऊँचे स्थान ${z} (+${g} मीटर) की ओर जाएँ।` },
     st: { SAFE: z => [`अपना सुरक्षित स्थान जानें: ${z.n} (+${z.g} मीटर ऊपर)`, "फ़ोन चार्ज रखें और अलर्ट चालू रखें", "112 सेव रखें और गो-बैग तैयार रखें"], WATCH: z => ["दस्तावेज़, दवाइयाँ, पानी और टॉर्च पैक करें", `परिवार, पशु और वाहन ${z.n} की ओर ले जाएँ`, "सूचना पर ध्यान रखें — कुछ मिनटों में निकलने को तैयार रहें"], EVACUATE: z => ["नदी किनारे और निचले इलाके को अभी छोड़ें", `ऊपर की ओर लगभग ${z.m} मीटर चलकर ${z.n} (+${z.g} मीटर) पहुँचें`, "आधिकारिक सब-ठीक तक वहीं रहें; फँसे हों तो 112 पर कॉल करें"] } }
 };
 const czHav = (a, b, c, d) => { const p = Math.PI / 180, x = Math.sin((c - a) * p / 2) ** 2 + Math.cos(a * p) * Math.cos(c * p) * Math.sin((d - b) * p / 2) ** 2; return 12742.0176 * Math.asin(Math.sqrt(x)); };
@@ -864,6 +864,27 @@ function czProj(r, lat, lon) { let best = null; const kx = 111.32 * Math.cos(lat
     const d = czHav(lat, lon, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t); if (!best || d < best.d) best = { d, ch: r.cum[i] + t * (r.cum[i + 1] - r.cum[i]) }; } return best; }
 const czVel = (r, ch, tr) => { const lo = Math.max(0, ch - .5), hi = Math.min(r.len, ch + .5), S = Math.max(Math.abs(czElev(r, lo) - czElev(r, hi)) / (Math.max(hi - lo, 1e-6) * 1000), .002); return Math.min(Math.max(34.7 * Math.sqrt(S), 1.5), 9) * Math.max(.6, 1 - .004 * tr); };
 function czEta(r, a, b, off) { if (b < a) return null; let s = off ? off * 1000 / 4 : 0, ch = a, tr = 0; while (ch < b - 1e-9) { const st = Math.min(.25, b - ch); s += st * 1000 / czVel(r, ch + st / 2, tr); ch += st; tr += st; } return s / 60; }
+function czAttenuateTier(tier, distKm) {
+  const t = String(tier || "LOW").toUpperCase();
+  if (t === "CRITICAL") {
+    if (distKm <= 15) return "CRITICAL";
+    if (distKm <= 40) return "HIGH";
+    return "MEDIUM";
+  }
+  if (t === "HIGH") {
+    if (distKm <= 12) return "HIGH";
+    if (distKm <= 30) return "MEDIUM";
+    return "LOW";
+  }
+  if (t === "MEDIUM") return distKm <= 25 ? "MEDIUM" : "LOW";
+  return "LOW";
+}
+function czActionToStatus(actionOrLevel) {
+  const v = String(actionOrLevel || "").toUpperCase();
+  if (v === "EVACUATE_NOW" || v === "EVACUATE" || v === "CRITICAL") return "EVACUATE";
+  if (v === "PREPARE_EVACUATION" || v === "WATCH" || v === "HIGH") return "WATCH";
+  return "SAFE";
+}
 let CZ = { lang: localStorage.glofCzLang || "en", sel: null, scn: "auto", m: null, req: 0, risk: {}, idxKey: "", idx: [], speaking: false, busy: false };
 try { const s = localStorage.glofCzSel; if (s) CZ.sel = JSON.parse(s); } catch { }
 function czIdx() { const key = lakes.length + ":" + Object.keys(CZ.risk).length; if (key === CZ.idxKey) return CZ.idx; CZ.idxKey = key; const out = [], used = new Set(), rk = l => CZ.risk[l.id] || lvl(l.risk_level) || "LOW";
@@ -876,18 +897,46 @@ function czLocal(s) { let r, ch, elev, lat, lon;
   else { let b = null; Object.values(czR).forEach(x => { const p = czProj(x, s.lat, s.lon); if (!b || p.d < b.d) b = { ...p, r: x }; });
     if (!b || b.d > 25) return { covered: false, nearest: CZ_P.slice().sort((a, c) => czHav(s.lat, s.lon, a[3], a[4]) - czHav(s.lat, s.lon, c[3], c[4])).slice(0, 3).map(p => ({ id: p[0], n: p[1] })) };
     r = b.r; ch = b.ch; lat = s.lat; lon = s.lon; const np = CZ_P.filter(p => p[2] === r.id).sort((a, c) => czHav(lat, lon, a[3], a[4]) - czHav(lat, lon, c[3], c[4]))[0]; elev = czHav(lat, lon, np[3], np[4]) <= 3 ? np[5] : czElev(r, ch) + 25; }
-  const ups = czIdx().filter(l => l.river === r.id && l.ch < ch - .05).map(l => { const eta = czEta(r, l.ch, ch, l.off); return { name: l.name, tier: l.risk, state: l.risk === "CRITICAL" ? "danger" : l.risk === "HIGH" ? "rising" : "calm", eta: eta == null ? null : Math.round(eta), km: +(Math.max(ch - l.ch, 0) + l.off).toFixed(1) }; });
-  const rank = { LOW: 0, MEDIUM: 1, HIGH: 2, CRITICAL: 3 }; ups.sort((a, c) => rank[c.tier] - rank[a.tier] || (a.eta ?? 1e9) - (c.eta ?? 1e9));
+  const ups = czIdx().filter(l => l.river === r.id && l.ch < ch - .05).map(l => {
+    const eta = czEta(r, l.ch, ch, l.off);
+    const km = +(Math.max(ch - l.ch, 0) + l.off).toFixed(1);
+    const effTier = czAttenuateTier(l.risk, km);
+    return { name: l.name, rawTier: l.risk, tier: effTier, state: effTier === "CRITICAL" ? "danger" : (effTier === "HIGH" || effTier === "MEDIUM") ? "rising" : "calm", eta: eta == null ? null : Math.round(eta), km };
+  });
+  const rank = { LOW: 0, MEDIUM: 1, HIGH: 2, CRITICAL: 3 }; ups.sort((a, c) => rank[c.tier] - rank[a.tier] || a.km - c.km);
   const auto = ups.length ? ({ CRITICAL: "EVACUATE", HIGH: "WATCH" }[ups[0].tier] || "SAFE") : "SAFE";
   const asm = CZ_P.filter(p => p[2] === r.id).map(p => ({ n: p[7], lat: p[3] + p[8], lon: p[4] + p[9], el: p[5] + p[6] })).sort((a, c) => czHav(lat, lon, a.lat, a.lon) - czHav(lat, lon, c.lat, c.lon))[0];
   const dm = czHav(lat, lon, asm.lat, asm.lon) * 1350, zone = { n: asm.n, lat: asm.lat, lon: asm.lon, g: Math.max(10, Math.round(asm.el - elev)), m: Math.max(10, Math.round(dm / 10) * 10), w: Math.max(1, Math.round(dm / 45)), h: czCmp(czBrg(lat, lon, asm.lat, asm.lon)) };
-  return { covered: true, auto, status: auto, ups, river: r.name, basin: r.basin, place: s.place ? CZ_P.find(x => x[0] === s.place)[1] : "", zone, src: "local" }; }
-function czFromApi(a) { if (!a.covered) return { covered: false, nearest: (a.nearest_places || []).map(p => ({ id: p.place_id, n: p.name })) }; const z = a.safe_zone, d = z && z.directions;
-  return { covered: true, auto: a.auto_status, status: a.status, esc: a.escalated_by_ground_reports, river: a.location.river, basin: a.location.basin, place: a.location.place_name, src: "live", apiEta: a.eta_minutes,
-    ups: (a.upstream_lakes || []).map(l => ({ name: l.name, state: l.state, eta: l.eta_minutes, km: l.distance_km })), zone: z ? { n: z.name, lat: z.lat, lon: z.lon, g: z.elevation_gain_m, m: Math.round(d.distance_m / 10) * 10, w: d.walk_minutes, h: d.heading } : null }; }
-async function czModel() { const s = CZ.sel; if (!s) return null; const qs = s.place ? "place_id=" + s.place : `lat=${s.lat}&lon=${s.lon}`;
-  if (!window.czNoApi) { try { return czFromApi(await api(`/citizen/status?${qs}${CZ.scn !== "auto" ? "&scenario=" + CZ.scn : ""}`)); } catch (e) { if (/not found|404/i.test(e.message)) window.czNoApi = true; } }
-  const m = czLocal(s); if (m && m.covered && CZ.scn !== "auto") m.status = { safe: "SAFE", watch: "WATCH", evacuate: "EVACUATE" }[CZ.scn]; return m; }
+  return { covered: true, auto, status: auto, ups, river: r.name, basin: r.basin, place: s.place ? CZ_P.find(x => x[0] === s.place)[1] : "", zone, src: "local", lat, lon }; }
+async function czModel() {
+  const s = CZ.sel; if (!s) return null;
+  const base = czLocal(s);
+  if (!base || !base.covered) return base;
+  const qs = new URLSearchParams({ river: base.river, lat: String(base.lat), lon: String(base.lon) });
+  if (!window.czNoCorridorApi) {
+    try {
+      const cor = await api(`/corridor-status?${qs.toString()}`);
+      const liveStatus = czActionToStatus(cor.action || cor.alert_level);
+      const effTier = czAttenuateTier(cor.alert_level, cor.distance_km ?? 999);
+      const mappedUps = cor.trigger_lake
+        ? [{ name: cor.trigger_lake, tier: effTier, state: effTier === "CRITICAL" ? "danger" : (effTier === "HIGH" || effTier === "MEDIUM") ? "rising" : "calm", eta: cor.eta_minutes ?? null, km: cor.distance_km ?? 0 }, ...base.ups.filter(u => u.name !== cor.trigger_lake)]
+        : base.ups;
+      const finalStatus = CZ.scn !== "auto" ? { safe: "SAFE", watch: "WATCH", evacuate: "EVACUATE" }[CZ.scn] : liveStatus;
+      return {
+        ...base,
+        auto: liveStatus,
+        status: finalStatus,
+        ups: mappedUps,
+        apiEta: cor.eta_minutes ?? null,
+        src: "live",
+      };
+    } catch (e) {
+      if (/not found|404/i.test(e.message)) window.czNoCorridorApi = true;
+    }
+  }
+  if (CZ.scn !== "auto") base.status = { safe: "SAFE", watch: "WATCH", evacuate: "EVACUATE" }[CZ.scn];
+  return base;
+}
 const czSay = m => { const t = CZT[CZ.lang], z = m.zone || { n: "high ground", g: 80, m: 300, w: 7, h: "uphill" }; const e = m.apiEta ?? (m.ups?.length ? Math.min(...m.ups.filter(u => u.eta != null).map(u => u.eta)) : null);
   const guide = m.status === "EVACUATE" ? t.g.EVACUATE(e, z.n, z.g) : t.g[m.status]; return { head: t.S[m.status], guide, eta: Number.isFinite(e) ? e : null, steps: t.st[m.status](z), z }; };
 function czSpeak() { const m = CZ.m; if (!m || !m.covered || !("speechSynthesis" in window)) return toast("Read-aloud is not supported on this device"); const ss = window.speechSynthesis;
@@ -946,7 +995,7 @@ async function czReport(type, btn) { const t = CZT[CZ.lang]; btn.disabled = true
   const r = { id: (crypto.randomUUID ? crypto.randomUUID() : "r" + Date.now() + Math.random().toString(36).slice(2)), type, lat: pos.lat, lon: pos.lon, at: new Date().toISOString(), place: CZ.sel?.place || null, state: "queued" };
   r.state = navigator.onLine === false ? "queued" : await czPost(r); const a = czSosLog(); a.push(r); czSosSave(a); czDrawSos(); btn.disabled = false; toast(t[r.state === "sent" ? "sentT" : r.state === "queued" ? "queuedT" : "localT"]); }
 function czRender() { const t = CZT[CZ.lang], s = CZ.sel, first = esc(user.name.split(" ")[0]), groups = {}; CZ_P.forEach(p => (groups[czR[p[2]].basin] ||= []).push(p));
-  cpage("c0", `<div class="cz"><div class="cz-top"><div><span class="cz-badge">GLOF-SAFE · CITIZEN SHIELD</span><h1>${t.hi}, ${first}</h1><p>${t.sub}</p></div><div class="cz-lang"><button data-l="en" class="${CZ.lang === "en" ? "on" : ""}">EN</button><button data-l="hi" class="${CZ.lang === "hi" ? "on" : ""}">हिं</button></div></div>
+  cpage("c0", `<div class="cz"><div class="cz-top"><div><span class="cz-badge">GLOF-SAFE · GLOF</span><h1>${t.hi}, ${first}</h1><p>${t.sub}</p></div><div class="cz-lang"><button data-l="en" class="${CZ.lang === "en" ? "on" : ""}">EN</button><button data-l="hi" class="${CZ.lang === "hi" ? "on" : ""}">हिं</button></div></div>
   <div id="cz-siren" aria-live="assertive"></div>
   <section class="cz-card"><h3>${t.where}</h3><div class="cz-loc"><button class="btn cz-gps" id="cz-gps">${t.gps}</button><div><label for="cz-pl">${t.or}</label><select id="cz-pl"><option value="">${t.pick}</option>${Object.entries(groups).map(([b, l]) => `<optgroup label="${b}">${l.map(p => `<option value="${p[0]}" ${s?.place === p[0] ? "selected" : ""}>${esc(p[1])} — ${esc(czR[p[2]].name)}</option>`).join("")}</optgroup>`).join("")}</select></div></div></section>
   <section id="cz-hero" aria-live="polite"></section><section id="cz-steps"></section><section class="cz-card" id="cz-lakes"></section>
