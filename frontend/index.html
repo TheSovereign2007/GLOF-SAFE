@@ -213,7 +213,14 @@ pre{background:color-mix(in srgb,var(--bg) 70%,transparent);padding:0.875rem;bor
 .cr{display:flex;gap:0.625rem;padding:0.4375rem 0;border-bottom:0.0625rem solid var(--line);font-size:0.875rem;align-items:flex-start}.cr>b{flex:none;width:1.5rem}
 .rb{background:color-mix(in srgb,var(--pri) 20%,transparent);color:var(--pri)}
 .steps{display:flex;align-items:center;gap:0.625rem;margin-bottom:1.25rem;flex-wrap:wrap}.step{display:flex;align-items:center;gap:0.625rem;padding:0.625rem 1.125rem;border-radius:6.1875rem;border:0.0625rem solid var(--line);background:var(--glass);cursor:pointer;font-weight:700;color:var(--mute);transition:.2s}.step b{width:1.625rem;height:1.625rem;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 22%,transparent);color:var(--c);font-size:0.8125rem}.step:hover{color:var(--ink)}.step.on{color:var(--ink);border-color:var(--c);box-shadow:0 0 0 0.0625rem var(--c),0 0.5rem 1.5rem color-mix(in srgb,var(--c) 30%,transparent)}.arr{color:var(--mute);font-style:normal}
-.phase{display:flex;gap:1.375rem;align-items:center;border-radius:1.75rem;padding:2rem;margin-bottom:0.5rem;position:relative;overflow:hidden;color:#fff;background:linear-gradient(135deg,color-mix(in srgb,var(--c) 80%,#000),color-mix(in srgb,var(--c) 40%,#000));box-shadow:0 0.625rem 2.5rem color-mix(in srgb,var(--c) 30%,transparent);animation:up .5s both}.phase h1{margin:0;font-size:2.125rem}.phase p{margin:0.25rem 0 0;opacity:.92;max-width:45rem}.phase .ic{width:4.75rem;height:4.75rem;font-size:2.375rem;background:rgba(255,255,255,.18)}
+.phase{display:flex;gap:1.375rem;align-items:center;border-radius:1.75rem;padding:2rem;margin-bottom:0.5rem;position:relative;overflow:hidden;color:#fff;background:linear-gradient(135deg,color-mix(in srgb,var(--c) 80%,#000),color-mix(in srgb,var(--c) 40%,#000));box-shadow:0 0.625rem 2.5rem color-mix(in srgb,var(--c) 30%,transparent);animation:up .5s both}.phase h1{margin:0;font-size:2.125rem}.phase p{margin:0.25rem 0 0;opacity:.92;max-width:45rem}.phase .ic{width:4.75rem;height:4.75rem;font-size:2.375rem;background:rgba(255,255,255,.18)} 
+.leaflet-control-layers{background:var(--card);color:var(--ink);border:0.0625rem solid var(--line);border-radius:1rem;box-shadow:var(--shadow);padding:0.45rem 0.65rem;font:0.8125rem/1.35 "Plus Jakarta Sans",system-ui,sans-serif}
+.leaflet-control-layers-toggle{width:2.1rem;height:2.1rem;border-radius:0.65rem;background-color:var(--card);border:0.0625rem solid var(--line)}
+.leaflet-control-layers-expanded{padding:0.65rem 0.8rem;min-width:12.5rem}
+.leaflet-control-layers-overlays label{display:flex;align-items:center;gap:0.5rem;margin:0.35rem 0;padding:0.2rem 0.35rem;border-radius:0.5rem;color:var(--ink);font-weight:600;cursor:pointer;transition:background .15s}
+.leaflet-control-layers-overlays label:hover{background:color-mix(in srgb,var(--pri) 12%,transparent)}
+.leaflet-control-layers-overlays input[type="checkbox"]{width:auto;margin:0;accent-color:var(--pri);cursor:pointer}
+.leaflet-control-layers-overlays span{display:inline-flex;align-items:center;gap:0.35rem}
 @media(max-width:900px){.phase{flex-direction:column;text-align:center;padding:24px}.step{padding:8px 12px;font-size:13px}.icard{grid-template-columns:1fr}.rb{display:none}.status{flex-direction:column;text-align:center;padding:24px}.auth{grid-template-columns:1fr}.hero{display:none}.two{grid-template-columns:1fr}.layout{grid-template-columns:1fr}aside{position:fixed;width:280px;left:-300px;transition:.2s;background:var(--card)}aside.open{left:0;box-shadow:var(--shadow)}.burger{display:block}header .un,.sw{display:none}header{padding:10px 14px}main{padding:16px}.heroban{padding:24px}.heroban h1{font-size:28px}.bp{right:8px}}
 </style>
 </head>
@@ -597,7 +604,7 @@ async function dash() {
   const h = new Date().getHours(), gr = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
   const st = [["🏔", "Monitored lakes", d.total_lakes, "var(--pri)"], ["🚨", "Critical", d.critical, "var(--CRITICAL)"], ["⚠️", "High risk", d.high, "var(--HIGH)"], ["👀", "Medium", d.medium, "var(--MEDIUM)"], ["✅", "Low", d.low, "var(--LOW)"]];
   const qa = [["📣 Send an alert", "@alerts", 1], ["🌊 Predict a flood", "Flood prediction"], ["🗺 DEM inundation", "DEM inundation"], ["📈 Growth forecast", "Growth forecast"]];
-  m.innerHTML = `<section class="heroban"><i class="orb o1"></i><i class="orb o2"></i><span class="chip live">● LIVE · simulated monitoring</span><h1>${gr}, ${esc(user.name.split(" ")[0])} 👋</h1><p>${d.total_lakes} glacial lakes under watch — ${d.critical} critical and ${d.high} high-risk right now.</p>${qa.map(([t, k, p]) => `<button class="btn ${p ? "pri" : ""}" data-k="${k}">${t}</button>`).join("")}</section>
+  m.innerHTML = `<section class="heroban"><i class="orb o1"></i><i class="orb o2"></i><span class="chip live">● HYBRID · Live weather + DB/simulated telemetry</span><h1>${gr}, ${esc(user.name.split(" ")[0])} 👋</h1><p>${d.total_lakes} glacial lakes under watch — ${d.critical} critical and ${d.high} high-risk right now.</p>${qa.map(([t, k, p]) => `<button class="btn ${p ? "pri" : ""}" data-k="${k}">${t}</button>`).join("")}</section>
   <div class="grid stats">${st.map(([i, l, v, c]) => `<div class="card stat" style="--c:${c}"><span class="ic">${i}</span><div><b data-n="${v}">0</b><span>${l}</span></div></div>`).join("")}</div>
   <div class="card"><h3>Risk distribution</h3><div class="bar">${["CRITICAL", "HIGH", "MEDIUM", "LOW"].map(l => `<i style="flex:${d[l.toLowerCase()] || 0};background:var(--${l})"></i>`).join("")}</div><div class="leg">${["CRITICAL", "HIGH", "MEDIUM", "LOW"].map(l => `<span><b style="color:var(--${l})">●</b> ${l} <b>${d[l.toLowerCase()]}</b></span>`).join("")}</div></div>
   <div class="grid two"><div class="card"><h3>Lake map</h3><div id="map"></div></div><div class="card"><h3>Top lakes by risk</h3><div class="list">${[...d.lakes].sort((a, b) => b.risk_score - a.risk_score).slice(0, 30).map(l => `<div class="lake" style="--c:${col(l.risk_level)}" data-id="${l.id}"><span class="dot"></span><div><b>${esc(l.name)}</b><br><small style="color:var(--mute)">${l.area_km2} km² · ${l.water_level_m} m</small></div><span class="pill">${l.risk_level}</span></div>`).join("")}</div></div></div>
@@ -606,12 +613,94 @@ async function dash() {
   api("/incidents?limit=4").then(r => $("#cr").innerHTML = r.items.length ? r.items.map(i => `<div class="cr"><span class="pill" style="--c:${col(VC[i.verdict])}">${i.trust_score}</span><div><b style="width:auto">${esc(i.lake_name || "—")}</b> · ${esc(i.message.slice(0, 80))}<br><small style="color:var(--mute)">${ago(i.submitted_at)} · ${VT[i.verdict]} · ${i.status}</small></div></div>`).join("") + `<button class="btn sm" style="margin-top:12px" onclick="incidents()">Open Incident Reports (${r.pending} pending)</button>` : "No citizen incident reports yet.").catch(() => $("#cr") && ($("#cr").textContent = "Reports unavailable."));
   m.querySelectorAll("[data-k]").forEach(b => b.onclick = () => b.dataset.k === "@alerts" ? openAlerts() : tool(ALL.findIndex(a => a.t === b.dataset.k)));
   if (typeof L === "undefined") return $("#map").innerHTML = '<div class="skel">Map library could not load (check internet).</div>';
-  map = L.map("map").setView([30.5, 82], 5); L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap" }).addTo(map);
-  const pts = d.lakes.map(l => L.circleMarker([l.latitude, l.longitude], { radius: 7, color: "#fff", weight: 1.5, fillColor: RC[l.risk_level] || "#888", fillOpacity: .9 }).addTo(map).bindTooltip(l.name).on("click", () => detail(l.id)));
+  map = L.map("map").setView([30.5, 82], 5);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: "© OpenStreetMap" }).addTo(map);
+
+  const reachKmByRisk = { CRITICAL: 25, HIGH: 15, MEDIUM: 8, LOW: 4 };
+  const corridorGroup = L.layerGroup().addTo(map);
+  const reachGroup = L.layerGroup().addTo(map);
+
+  Object.values(CZ_RIVERS).forEach(([riverName, basinName, ptsCoords]) => {
+    const latLngs = (ptsCoords || []).map(p => [p[0], p[1]]);
+    if (latLngs.length > 1) {
+      L.polyline(latLngs, {
+        color: "#38bdf8",
+        weight: 3,
+        opacity: 0.72,
+        dashArray: "6, 6"
+      }).bindTooltip(`${riverName} (${basinName})`).addTo(corridorGroup);
+    }
+  });
+
+  const lakeGroup = L.layerGroup().addTo(map);
+  const safeZoneGroup = L.layerGroup().addTo(map);
+  const incidentGroup = L.layerGroup().addTo(map);
+
+  const pts = d.lakes.map(l => {
+    const normRisk = lvl(l.risk_level) || "LOW";
+    const fill = RC[normRisk] || RC[l.risk_level] || "#888";
+    const reachKm = reachKmByRisk[normRisk] ?? 4;
+
+    L.circle([l.latitude, l.longitude], {
+      radius: reachKm * 1000,
+      color: fill,
+      weight: 1.2,
+      opacity: 0.55,
+      fillColor: fill,
+      fillOpacity: 0.10
+    }).bindTooltip(`${l.name} · ~${reachKm} km reach zone`).addTo(reachGroup);
+
+    return L.circleMarker([l.latitude, l.longitude], {
+      radius: 7,
+      color: "#fff",
+      weight: 1.5,
+      fillColor: fill,
+      fillOpacity: 0.92
+    }).bindTooltip(`🏔 Lake: ${l.name} (${normRisk})`).on("click", () => detail(l.id)).addTo(lakeGroup);
+  });
+
+  const safeIcon = L.divIcon({
+    className: "",
+    html: `<div style="width:14px;height:14px;border-radius:3px;transform:rotate(45deg);background:#10b981;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45)"></div>`,
+    iconSize: [14, 14],
+    iconAnchor: [7, 7]
+  });
+
+  CZ_P.forEach(p => {
+    const sLat = p[3] + p[8], sLon = p[4] + p[9];
+    L.marker([sLat, sLon], { icon: safeIcon })
+      .bindTooltip(`🛡 Safe Zone: ${p[7]} (near ${p[1]}, +${p[6]} m)`)
+      .addTo(safeZoneGroup);
+  });
+
+  api("/incidents?limit=25").then(r => {
+    const items = Array.isArray(r?.items) ? r.items : [];
+    items.forEach(inc => {
+      if (typeof inc.latitude !== "number" || typeof inc.longitude !== "number") return;
+      L.circleMarker([inc.latitude, inc.longitude], {
+        radius: 6,
+        color: "#fff",
+        weight: 1.5,
+        fillColor: "#f59e0b",
+        fillOpacity: 0.95
+      }).bindTooltip(`📸 Incident #${inc.id}: ${esc(inc.lake_name || "Field report")} (${esc(inc.status || "PENDING")})`).addTo(incidentGroup);
+    });
+  }).catch(() => { });
+
+  L.control.layers(null, {
+    "🌊 Corridors": corridorGroup,
+    "🎯 Reach zones": reachGroup,
+    "🏔 Lakes": lakeGroup,
+    "🛡 Safe high ground": safeZoneGroup,
+    "📸 Crowd incidents": incidentGroup
+  }, { collapsed: true }).addTo(map);
+
   if (pts.length) map.fitBounds(L.featureGroup(pts).getBounds().pad(.2));
   m.querySelectorAll(".lake").forEach(e => e.onclick = () => detail(+e.dataset.id));
 }
-async function detail(id) {
+
+async function detail(id) 
+{
   const o = document.createElement("div"); o.className = "modal"; o.onclick = e => e.target === o && o.remove();
   o.innerHTML = `<div class="card"><div class="skel"><span class="spin"></span> Running DEM, satellite &amp; sensor analysis…</div></div>`; document.body.append(o);
   try { const d = await api("/dashboard/" + id), r = d.risk || {}, l = String(r.risk_level || r.level || "LOW").toUpperCase();
@@ -1062,13 +1151,17 @@ lk.style.display = "";
   if (!m.covered) { h.innerHTML = `<div class="cz-card"><p style="margin:0 0 .6rem;font-weight:700">${t.ncov}</p>${(m.nearest || []).map(p => `<button class="btn sm" data-p="${p.id}" style="margin:0 .4rem .4rem 0">${esc(p.n)}</button>`).join("")}</div>`; st.innerHTML = lk.innerHTML = "";
     h.querySelectorAll("[data-p]").forEach(b => b.onclick = () => czSelect({ place: b.dataset.p })); return; }
   const d = czSay(m), z = d.z, sc = m.status; const etaLbl = sc === "EVACUATE" ? t.eta1 : t.eta2;
+  const wSrc = m.explain?.weather?.source;
+  const provBadge = wSrc === "REAL"
+    ? "Live weather (Open-Meteo) + corridor model"
+    : "Simulated / cloud-offline fallback";
   h.innerHTML = `<div class="cz-hero ${sc}" role="status"><div><div class="cz-where">${esc(m.place || "")} ${m.place ? "·" : ""} ${esc(m.river)}</div><div class="cz-state">${t.S[sc]}</div><p class="cz-guide">${esc(d.guide)}</p><button class="cz-read ${CZ.speaking ? "on" : ""}" id="cz-rd" aria-pressed="${CZ.speaking}">${CZ.speaking ? t.stop : t.read}</button></div>
     <div class="cz-side"><div class="cz-tile cz-eta"><small>${etaLbl}</small><b>${d.eta != null ? "~" + d.eta + " " + t.min : "—"}</b></div>
     <div class="cz-tile cz-zone"><small>${t.zone}</small>${m.zone ? `<b>${esc(z.n)}</b><span>+${z.g} m ${t.up} · ~${z.m} m · ${z.w} ${t.walk}</span><br><a target="_blank" rel="noreferrer" href="https://www.google.com/maps/dir/?api=1&destination=${z.lat},${z.lon}&travelmode=walking">${t.maps}</a>` : "<b>—</b>"}</div></div>
     ${m.esc ? `<div class="cz-esc">⚠ ${t.esc}</div>` : ""}</div>`;
   $("#cz-rd").onclick = czSpeak;
   st.innerHTML = `<div class="cz-card"><h3><em>NOW</em>${t.what.replace(/^\d · /, "")}</h3><div class="cz-steps ${sc}">${d.steps.map((s, i) => `<div class="cz-step"><i>${i + 1}</i><b>${esc(s)}</b></div>`).join("")}</div></div>`;
-  lk.innerHTML = `<h3>${t.lakes.replace(/^\d · /, "")}</h3><div class="cz-basin" style="margin:0 0 .6rem">${t.basin(esc(m.river), esc(m.basin), m.ups.length)} <small style="color:#99f6e4">· ${t.src[m.src]}</small></div>` + (m.ups.length ? m.ups.slice(0, 8).map(l => `<div class="cz-lk ${l.state}"><u></u><div><b>${esc(l.name)}</b><br><small>${l.km} ${t.km}${l.eta != null ? " · ~" + l.eta + " " + t.min : ""}</small></div><em>${t[l.state]}</em></div>`).join("") : `<p class="sub" style="margin:0">${t.nolakes}</p>`) + `<p class="sub" style="margin:.7rem 0 0;font-size:.8rem">${t.ign}</p>`;
+  lk.innerHTML = `<h3>${t.lakes.replace(/^\d · /, "")}</h3><div class="cz-basin" style="margin:0 0 .6rem">${t.basin(esc(m.river), esc(m.basin), m.ups.length)} <small style="color:#99f6e4">· ${t.src[m.src]} · ${esc(provBadge)}</small></div>` + (m.ups.length ? m.ups.slice(0, 8).map(l => `<div class="cz-lk ${l.state}"><u></u><div><b>${esc(l.name)}</b><br><small>${l.km} ${t.km}${l.eta != null ? " · ~" + l.eta + " " + t.min : ""}</small></div><em>${t[l.state]}</em></div>`).join("") : `<p class="sub" style="margin:0">${t.nolakes}</p>`) + `<p class="sub" style="margin:.7rem 0 0;font-size:.8rem">${t.ign}</p>`;
   if (sc === "EVACUATE" || sc === "WATCH") triggerUrgentAlarm(sc, `tier-${sc}-${m.place || m.river}`);
   else if (SIREN.active && SIREN.key?.startsWith("tier-")) silenceAlarm();
   czDrawSirenBanner();
@@ -1116,12 +1209,88 @@ async function cAlerts() {
   czDrawSirenBanner();
   markRead();
 }
+let ACTIVE_GLOF_EVENT = null;
+
+function buildSituationBrief(lake, riskTier, routeRes, alertRes, terrainMeta) {
+  const ts = new Date().toISOString();
+  const lakeName = lake?.name || `Lake #${lake?.id ?? ""}`;
+  const basin = lake?.basin || lake?.river_basin || "Himalayan Basin";
+  const coords = (typeof lake?.latitude === "number" && typeof lake?.longitude === "number")
+    ? `${lake.latitude.toFixed(4)}, ${lake.longitude.toFixed(4)}`
+    : "N/A";
+  const alertTitle = alertRes?.title || alertRes?.headline || alertRes?.status || "Active Advisory";
+  const routeSummary = routeRes?.summary || routeRes?.route_name || routeRes?.nearest_shelter || "See route panel";
+  const distStr = terrainMeta?.distStr || "—";
+  const elevStr = terrainMeta?.elevGainStr || "—";
+  const floodEta = terrainMeta?.estFloodMin || "—";
+
+  return [
+    `GLOF-SAFE SITUATION BRIEF (${ts})`,
+    `Event / Phase Context: Pre -> Live -> Post Lifecycle | CAP Ref: /module4/cap-alert/${lake?.id ?? ""}`,
+    `Lake: ${lakeName} (ID: ${lake?.id ?? "—"}) | Basin: ${basin} | Coords: ${coords}`,
+    `Risk / Advisory Tier: ${riskTier} | Advisory: ${alertTitle}`,
+    `Corridor & Terrain: Dist ${distStr} | Safe Elevation ${elevStr} | Est. Flood ETA ${floodEta}`,
+    `Route / Shelter Guidance: ${routeSummary}`
+  ].join("\n");
+}
 function cEvac() {
   cpage("c2", hh("🧭", "Evacuation Help", "Safe routes, shelters and the official advisory for your lake") + `<div class="card">${lakePick()}<button class="btn" id="go">Show evacuation plan</button></div><div id="out"></div>`);
   $("#go").onclick = async () => { const l = pickLake(), out = $("#out"); out.innerHTML = `<div class="card skel"><span class="spin"></span> Finding safe routes…</div>`;
     try { const v = lvl(l.risk_level) || "HIGH", [a, b] = await Promise.all([api(`/route/${l.id}?risk_level=${v}`), api(`/alerts/${l.id}?risk_level=${v}`)]);
-      out.innerHTML = `<div class="card"><h3>Safe route &amp; shelters</h3>${R(a)}</div><div class="card"><h3>Official advisory</h3>${R(b)}</div>`; } catch (e) { out.innerHTML = `<div class="card">${esc(e.message)}</div>`; } };
+    let nearestRef = null, minDistKm = null;
+      if (typeof l.latitude === "number" && typeof l.longitude === "number" && typeof CZ_P !== "undefined" && typeof czHav === "function") {
+        CZ_P.forEach(p => {
+          const dk = czHav(l.latitude, l.longitude, p[3], p[4]);
+          if (minDistKm === null || dk < minDistKm) { minDistKm = dk; nearestRef = p; }
+        });
+      }
+      const distStr = minDistKm != null ? `${minDistKm.toFixed(1)} km` : "—";
+      const elevGainStr = nearestRef ? `+${nearestRef[6]} m (${nearestRef[7]})` : "—";
+      const estWalkMin = minDistKm != null ? `${Math.max(1, Math.round(minDistKm * 18))} min` : "—";
+      const estFloodMin = minDistKm != null ? `~${Math.max(1, Math.round(minDistKm * 4.5))} min` : "—";
+
+      const terrainCard = `<div class="card"><h3>⛰ Corridor &amp; Terrain Context</h3><div class="kv">
+        <span>Corridor reference distance</span><b>${esc(distStr)}</b>
+        <span>Safe high-ground elevation gain</span><b>${esc(elevGainStr)}</b>
+        <span>Estimated flood arrival</span><b>${esc(estFloodMin)}</b>
+        <span>Estimated evacuation / walk time</span><b>${esc(estWalkMin)}</b>
+      </div></div>`;
+
+      ACTIVE_GLOF_EVENT = { id: l.id, name: l.name, risk: v, updatedAt: Date.now() };
+      const briefText = buildSituationBrief(l, v, a, b, { distStr, elevGainStr, estFloodMin });
+
+      const briefCard = `<div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap">
+          <h3 style="margin:0">📋 Responder Situation Brief</h3>
+          <button class="btn sm" type="button" id="cp-brief">Copy Situation Brief</button>
+        </div>
+        <pre id="brief-pre" style="margin:.65rem 0 0;white-space:pre-wrap;font-size:.78rem;opacity:.9">${esc(briefText)}</pre>
+      </div>`;
+
+      out.innerHTML = terrainCard + briefCard + `<div class="card"><h3>Safe route &amp; shelters</h3>${R(a)}</div><div class="card"><h3>Official advisory</h3>${R(b)}</div>`;
+
+      $("#cp-brief").onclick = async () => {
+        const btn = $("#cp-brief");
+        try {
+          await navigator.clipboard.writeText(briefText);
+          btn.textContent = "Copied ✓";
+        } catch {
+          const ta = document.createElement("textarea");
+          ta.value = briefText;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          ta.remove();
+          btn.textContent = "Copied ✓";
+        }
+        setTimeout(() => { if (btn) btn.textContent = "Copy Situation Brief"; }, 1800);
+      };
+    } catch (e) {
+      out.innerHTML = `<div class="card">${esc(e.message)}</div>`;
+    }
+  };
 }
+  
 function cReport() {
   const l = myLake(); let file = null;
   cpage("c3", hh("📸", "Report an Incident", "Upload a photo — the system checks it and sends it to the authorities") + `<div class="card"><div class="drop" id="dz"><div id="pv"><b style="font-size:44px">📷</b><p style="margin:6px 0">Tap to take or choose a photo<br><small>Original camera photos with location ON are verified best · max 10 MB</small></p></div></div><input type="file" id="pf" accept="image/*" hidden>
