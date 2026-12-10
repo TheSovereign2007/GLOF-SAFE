@@ -959,16 +959,16 @@ function czEta(r, a, b, off) { if (b < a) return null; let s = off ? off * 1000 
 function czAttenuateTier(tier, distKm) {
   const t = String(tier || "LOW").toUpperCase();
   if (t === "CRITICAL") {
-    if (distKm <= 15) return "CRITICAL";
-    if (distKm <= 40) return "HIGH";
+    if (distKm <= 20) return "CRITICAL";
+    if (distKm <= 55) return "HIGH";
     return "MEDIUM";
   }
   if (t === "HIGH") {
-    if (distKm <= 12) return "HIGH";
-    if (distKm <= 30) return "MEDIUM";
+    if (distKm <= 15) return "HIGH";
+    if (distKm <= 40) return "MEDIUM";
     return "LOW";
   }
-  if (t === "MEDIUM") return distKm <= 25 ? "MEDIUM" : "LOW";
+  if (t === "MEDIUM") return distKm <= 30 ? "MEDIUM" : "LOW";
   return "LOW";
 }
 function czActionToStatus(actionOrLevel) {
@@ -1009,7 +1009,7 @@ async function czModel() {
     try {
       const cor = await api(`/corridor-status?${qs.toString()}`);
       const liveStatus = czActionToStatus(cor.action || cor.alert_level);
-      const effTier = czAttenuateTier(cor.alert_level, cor.distance_km ?? 999);
+      const effTier = lvl(cor.alert_level) || "LOW";
       const mappedUps = cor.trigger_lake
         ? [{ name: cor.trigger_lake, tier: effTier, state: effTier === "CRITICAL" ? "danger" : (effTier === "HIGH" || effTier === "MEDIUM") ? "rising" : "calm", eta: cor.eta_minutes ?? null, km: cor.distance_km ?? 0 }, ...base.ups.filter(u => u.name !== cor.trigger_lake)]
         : base.ups;

@@ -221,23 +221,58 @@ def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return 2 * r * math.asin(math.sqrt(a))
 
 
-def attenuate_risk_by_distance(base_risk: Optional[str], distance_km: float) -> str:
-    level = (base_risk or "LOW").strip().upper()
+RISK_SCORE_MAP = {
+    "CRITICAL": 90.0,
+    "HIGH": 72.0,
+    "MODERATE": 48.0,
+    "MEDIUM": 48.0,
+    "LOW": 20.0,
+}
+
+
+def calculate_lake_base_risk(lake: GlacialLake) -> tuple[float, str]:
+    """Step 1: Calculate actual source risk score (0-100) and base level from lake metrics."""
+    level = (lake.risk_level or "LOW").strip().upper()
+    if level == "MEDIUM":
+        level = "MODERATE"
+    base_score = RISK_SCORE_MAP.get(level, 20.0)
+
+    # Adjust slightly with area and water level so larger/deeper lakes carry higher source weight
+    area_bonus = min(max((lake.area_km2 or 0.0) * 1.5, 0.0), 6.0)
+    level_bonus = min(max(((lake.water_level_m or 0.0) - 40.0) * 0.1, 0.0), 4.0)
+    score = round(min(100.0, base_score + area_bonus + level_bonus), 1)
+
+    if score >= 85:
+        return score, "CRITICAL"
+    if score >= 65:
+        return score, "HIGH"
+    if score >= 40:
+        return score, "MODERATE"
+    return score, "LOW"
+
+
+def calculate_local_severity(base_risk: str, base_score: float, distance_km: float) -> tuple[float, str]:
+    """Step 2: Apply corridor distance decay to get location-specific severity."""
+    # Smooth distance decay factor (closer settlements experience higher surge severity)
+    decay = max(0.35, 1.0 - (distance_km / 140.0))
+    local_score = round(base_score * decay, 1)
+
+    level = base_risk.upper()
     if level == "CRITICAL":
-        if distance_km <= 15:
-            return "CRITICAL"
-        if distance_km <= 40:
-            return "HIGH"
-        return "MODERATE"
+        if distance_km <= 20:
+            return local_score, "CRITICAL"
+        if distance_km <= 55:
+            return local_score, "HIGH"
+        return local_score, "MODERATE"
     if level == "HIGH":
-        if distance_km <= 12:
-            return "HIGH"
-        if distance_km <= 30:
-            return "MODERATE"
-        return "LOW"
+        if distance_km <= 15:
+            return local_score, "HIGH"
+        if distance_km <= 40:
+            return local_score, "MODERATE"
+        return local_score, "LOW"
     if level == "MODERATE":
-        return "MODERATE" if distance_km <= 25 else "LOW"
-    return "LOW"
+        return local_score, ("MODERATE" if distance_km <= 30 else "LOW")
+    return local_score, "LOW"
 
 
 @app.get("/corridor-status")
@@ -257,12 +292,11 @@ def get_corridor_status(
         if any(kw in (lake.name or "").lower() for kw in keywords)
     ]
 
-    # If no lake name contains the river keyword, check lakes within a tight corridor radius (e.g. 60 km)
     if not corridor_lakes:
         corridor_lakes = [
             lake
             for lake in all_lakes
-            if haversine_km(lake.latitude, lake.longitude, lat, lon) <= 60.0
+            if haversine_km(lake.latitude, lake.longitude, lat, lon) <= 80.0
         ]
 
     if not corridor_lakes:
@@ -270,6 +304,8 @@ def get_corridor_status(
             "status": "LIVE",
             "river": river,
             "monitored_lakes_count": 0,
+            "risk_score": 0.0,
+            "local_severity_score": 0.0,
             "alert_level": "LOW",
             "action": "NORMAL",
             "trigger_lake": None,
@@ -279,25 +315,32 @@ def get_corridor_status(
 
     rank = {"LOW": 1, "MODERATE": 2, "HIGH": 3, "CRITICAL": 4}
     highest_level = "LOW"
+    best_base_score = 0.0
+    best_local_score = 0.0
     trigger_lake = None
     best_dist = None
 
     for lake in corridor_lakes:
         dist_km = round(haversine_km(lake.latitude, lake.longitude, lat, lon), 1)
-        raw_risk = lake.risk_level or "LOW"
-        effective_risk = attenuate_risk_by_distance(raw_risk, dist_km)
+        base_score, base_risk = calculate_lake_base_risk(lake)
+        local_score, local_severity = calculate_local_severity(base_risk, base_score, dist_km)
 
-        if rank.get(effective_risk, 1) > rank.get(highest_level, 1) or (
-            rank.get(effective_risk, 1) == rank.get(highest_level, 1)
-            and best_dist is not None
-            and dist_km < best_dist
+        if (
+            rank.get(local_severity, 1) > rank.get(highest_level, 1)
+            or (
+                rank.get(local_severity, 1) == rank.get(highest_level, 1)
+                and local_score > best_local_score
+            )
         ):
-            highest_level = effective_risk
+            highest_level = local_severity
+            best_base_score = base_score
+            best_local_score = local_score
             trigger_lake = lake.name
             best_dist = dist_km
 
     eta_minutes = round(best_dist * 4.5) if best_dist is not None else None
 
+    # Step 3: Decide citizen action from calculated local severity
     action_map = {
         "CRITICAL": "EVACUATE_NOW",
         "HIGH": "PREPARE_EVACUATION",
@@ -309,11 +352,110 @@ def get_corridor_status(
         "status": "LIVE",
         "river": river,
         "monitored_lakes_count": len(corridor_lakes),
+        "risk_score": best_base_score,
+        "local_severity_score": best_local_score,
         "alert_level": highest_level,
         "action": action_map[highest_level],
         "trigger_lake": trigger_lake,
         "distance_km": best_dist,
         "eta_minutes": eta_minutes,
+    }
+
+import requests as _http_requests
+
+
+def fetch_live_corridor_weather(lat: float, lon: float) -> dict:
+    """Fetch real weather/rainfall/temperature from Open-Meteo with safe fallback."""
+    try:
+        resp = _http_requests.get(
+            "https://api.open-meteo.com/v1/forecast",
+            params={
+                "latitude": round(lat, 4),
+                "longitude": round(lon, 4),
+                "current": "temperature_2m,precipitation,rain,wind_speed_10m",
+                "hourly": "precipitation",
+                "forecast_days": 1,
+            },
+            timeout=4,
+        )
+        resp.raise_for_status()
+        payload = resp.json()
+        cur_w = payload.get("current") or {}
+        precip_list = (payload.get("hourly") or {}).get("precipitation") or []
+        rain_24h_mm = round(sum(float(x or 0.0) for x in precip_list[:24]), 1)
+        temp_c = cur_w.get("temperature_2m")
+        precip_now_mm = cur_w.get("precipitation", cur_w.get("rain", 0.0))
+        return {
+            "source": "REAL",
+            "provider": "Open-Meteo Live Weather API",
+            "temperature_c": temp_c,
+            "precipitation_mm": precip_now_mm,
+            "rain_24h_mm": rain_24h_mm,
+        }
+    except Exception as exc:
+        return {
+            "source": "SIMULATED_FALLBACK",
+            "provider": "Cached/Estimated Corridor Weather",
+            "temperature_c": 9.5,
+            "precipitation_mm": 0.0,
+            "rain_24h_mm": 4.2,
+            "fallback_reason": str(exc)[:80],
+        }
+
+
+@app.get("/corridor-explain")
+def get_corridor_explain(
+    river: str = Query(...),
+    lat: float = Query(...),
+    lon: float = Query(...),
+    db: Session = Depends(get_db),
+):
+    status = get_corridor_status(river=river, lat=lat, lon=lon, db=db)
+    weather = fetch_live_corridor_weather(lat=lat, lon=lon)
+
+    lake_obj = None
+    if status.get("trigger_lake"):
+        lake_obj = (
+            db.query(GlacialLake)
+            .filter(GlacialLake.name == status["trigger_lake"])
+            .first()
+        )
+
+    factors = []
+    if lake_obj:
+        factors.append({
+            "factor": "Upstream Lake Metrics",
+            "detail": f"{lake_obj.name}: area {lake_obj.area_km2} km², water level {lake_obj.water_level_m} m, base risk {lake_obj.risk_level}",
+            "provenance": "SIMULATED",
+            "badge": "DB / Simulated Telemetry",
+        })
+
+    if status.get("distance_km") is not None:
+        factors.append({
+            "factor": "Corridor Distance & Surge Decay",
+            "detail": f"{status['distance_km']} km downstream (local severity {status['local_severity_score']}, ETA ~{status['eta_minutes']} min)",
+            "provenance": "SIMULATED",
+            "badge": "Haversine / Decay Model",
+        })
+
+    rain_val = weather.get("rain_24h_mm", 0.0)
+    temp_val = weather.get("temperature_c")
+    weather_prov = "REAL" if weather.get("source") == "REAL" else "SIMULATED"
+    weather_badge = "REAL · Open-Meteo" if weather_prov == "REAL" else "SIMULATED · Fallback"
+    factors.append({
+        "factor": "24h Rainfall & Air Temp",
+        "detail": f"{rain_val} mm/24h rain · {temp_val}°C at corridor coordinates",
+        "provenance": weather_prov,
+        "badge": weather_badge,
+    })
+
+    return {
+        "alert_level": status["alert_level"],
+        "action": status["action"],
+        "trigger_lake": status["trigger_lake"],
+        "local_severity_score": status["local_severity_score"],
+        "weather": weather,
+        "factors": factors,
     }
 
 from disaster_simulator import simulate_flood
