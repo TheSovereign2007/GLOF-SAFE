@@ -4827,7 +4827,6 @@
     renderSosReceiverInbox();
   }
 
-  // Pull any dispatched SOS packets from localStorage that haven't landed in the inbox yet
   function syncDispatchedToInbox() {
     try {
       const rawSent = localStorage.getItem(SOS_LOG_KEY);
@@ -4859,38 +4858,52 @@
     } catch { }
   }
 
-  function getOrCreateReceiverHost() {
-    let host = document.getElementById("sos-receiver-inbox");
+  // Find an SOS panel or SOS report card on the current view to latch onto
+  function findSosAnchorCard() {
     const senderPanel = document.getElementById("immediate-sos-panel");
+    if (senderPanel) return senderPanel;
 
-    // Integrate right inside the SOS sender panel so it sits together as part of one unified SOS card
-    if (senderPanel) {
-      if (!host) {
-        host = document.createElement("div");
-        host.id = "sos-receiver-inbox";
-        senderPanel.appendChild(host);
-      } else if (host.parentElement !== senderPanel) {
-        senderPanel.appendChild(host);
-      }
-      host.style.cssText =
-        "margin-top:1rem;padding-top:.85rem;border-top:1px solid rgba(148,163,184,.22)";
-      return host;
+    const pktCard = document.querySelector(".sos-pkt-card");
+    if (pktCard) {
+      return pktCard.closest("section, article, .card, [class*='card'], [id*='sos']") || pktCard.parentElement;
     }
 
+    const loraEl = Array.from(document.querySelectorAll("div, section, article, pre, code")).find(el =>
+      el.id !== "sos-receiver-inbox" && /LORA_SOS\|/i.test(el.textContent || "")
+    );
+    if (loraEl) {
+      return loraEl.closest("section, article, .card, [class*='card'], [id*='sos']") || loraEl.parentElement;
+    }
+
+    return null;
+  }
+
+  function syncReceiverHost() {
+    const existing = document.getElementById("sos-receiver-inbox");
+    const anchorCard = findSosAnchorCard();
+
+    if (!anchorCard) {
+      if (existing) existing.remove();
+      return null;
+    }
+
+    let host = existing;
     if (!host) {
-      host = document.createElement("section");
+      host = document.createElement("div");
       host.id = "sos-receiver-inbox";
-      host.style.cssText =
-        "border:1px solid rgba(56,189,248,.35);border-radius:12px;padding:.9rem;margin-top:.85rem;background:rgba(15,23,42,.82)";
-      const anchor = document.getElementById("main") || document.body;
-      anchor.appendChild(host);
+      anchorCard.appendChild(host);
+    } else if (host.parentElement !== anchorCard) {
+      anchorCard.appendChild(host);
     }
+
+    host.style.cssText =
+      "margin-top:1rem;padding-top:.85rem;border-top:1px solid rgba(148,163,184,.22)";
     return host;
   }
 
   function renderSosReceiverInbox() {
     syncDispatchedToInbox();
-    const host = getOrCreateReceiverHost();
+    const host = syncReceiverHost();
     if (!host) return;
 
     const govMode = isGovernmentView();
