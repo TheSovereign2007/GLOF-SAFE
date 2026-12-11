@@ -4506,13 +4506,11 @@
 
       function isSafetyHomeView(mainEl) {
     const txt = (mainEl?.innerText || "").toLowerCase();
-    const isAlertsOrGov =
-      /alert\s*center|my\s*alerts|auto-scan|command\s*centre|live\s*monitoring|pre-disaster|post-disaster|historical\s*records|glacial\s*lake\s*0[1-9]_/i.test(txt);
-    const isEvac = /your nearest lake|show evacuation plan|safe route & shelters/i.test(txt);
-    const isGuide = /safety guide|what to do before, during and after/i.test(txt);
-    const isReport = /report an incident/i.test(txt) && !/where are you/i.test(txt);
-    if (isAlertsOrGov || isEvac || isGuide || isReport) return false;
-    return /where are you|glacial lakes along your river corridor|hello,/i.test(txt);
+    const isOtherView =
+      /alert\s*center|my\s*alerts|your\s*nearest\s*lake|show\s*evacuation\s*plan|safe\s*route\s*&\s*shelters|safety\s*guide|what\s*to\s*do\s*before,\s*during\s*and\s*after|fact-check\s*rumours|command\s*centre|live\s*monitoring|pre-disaster|post-disaster|historical\s*records/i.test(txt);
+    const isReportPage = /report\s*an\s*incident/i.test(txt) && !/report\s*a\s*river\s*anomaly/i.test(txt);
+    if (isOtherView || isReportPage) return false;
+    return /report\s*a\s*river\s*anomaly|get\s*sms\s*alerts|glacial\s*lakes\s*along\s*your\s*river\s*corridor|where\s*are\s*you|hello,/i.test(txt);
   }
 
       function mountImmediateSosUi() {
