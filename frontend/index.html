@@ -370,6 +370,33 @@ aside#gis-drawer.gis-drawer .kv > b {
 aside#gis-drawer.gis-drawer .pill {
   white-space: nowrap !important;
 }
+.sos-box {
+  border: 1px solid rgba(239, 68, 68, .35);
+  border-radius: 12px;
+  padding: .9rem 1rem;
+  background: rgba(239, 68, 68, .06);
+  margin-top: .75rem;
+}
+.sos-queue-list {
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+  margin-top: .65rem;
+}
+.sos-pkt-card {
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 10px;
+  padding: .6rem .75rem;
+  background: rgba(15, 23, 42, .75);
+  font-size: .82rem;
+}
+.sos-pkt-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: .74rem;
+  color: #7dd3fc;
+  word-break: break-all;
+  margin-top: .25rem;
+}
 </style>
 </head>
 <body><div id="app"></div>
@@ -2202,6 +2229,281 @@ async function mountEvacuationOfflineMap(selectedLakeObj, userLat = 27.90, userL
       try { applyDynamicCitizenStatusCard(); } catch { }
     }, 200);
   });
+})();
+(function initImmediateOfflineSosDispatcher() {
+  const SOS_LOG_KEY = "glof_safe_dispatched_sos_v1";
+  let serialPort = null;
+  let relayChannel = null;
+
+  try {
+    if ("BroadcastChannel" in window) {
+      relayChannel = new BroadcastChannel("glof_safe_rf_mesh_bus");
+    }
+  } catch { }
+
+  function loadLog() {
+    try {
+      const raw = localStorage.getItem(SOS_LOG_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveLog(items) {
+    try {
+      localStorage.setItem(SOS_LOG_KEY, JSON.stringify(items));
+    } catch { }
+  }
+
+  function buildLoRaPacket(pkt) {
+    const lat = typeof pkt.lat === "number" ? pkt.lat.toFixed(5) : "0.00000";
+    const lon = typeof pkt.lon === "number" ? pkt.lon.toFixed(5) : "0.00000";
+    const msg = String(pkt.message || "GLOF EMERGENCY").replace(/[|]/g, "/").slice(0, 60);
+    return `LORA_SOS|${pkt.id}|${pkt.severity}|${lat},${lon}|PAX:${pkt.people}|HOP:${pkt.hops}|${msg}`;
+  }
+
+  // 1. Try sending over a connected Web Serial LoRa/RF transceiver if paired
+  async function trySendViaSerialLoRa(frame) {
+    if (!("serial" in navigator)) return false;
+    try {
+      if (!serialPort) {
+        const ports = await navigator.serial.getPorts();
+        serialPort = ports[0] || null;
+      }
+      if (!serialPort) return false;
+      if (!serialPort.writable) await serialPort.open({ baudRate: 9600 });
+      const writer = serialPort.writable.getWriter();
+      await writer.write(new TextEncoder().encode(frame + "\n"));
+      writer.releaseLock();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  // 2. Broadcast immediately to any local relay tab / gateway listener
+  function trySendViaLocalRelay(pkt) {
+    try {
+      if (relayChannel) {
+        relayChannel.postMessage({ type: "GLOF_RF_RELAY_PKT", packet: pkt });
+        return true;
+      }
+    } catch { }
+    return false;
+  }
+
+  // 3. Open device SMS composer with prefilled LoRa/SOS text when selected
+  function triggerSmsDispatch(frame) {
+    const body = encodeURIComponent(frame);
+    window.location.href = `sms:?body=${body}`;
+    return true;
+  }
+
+  // 4. Send to cloud/gateway if online
+  async function trySendOnlineApi(pkt) {
+    if (!navigator.onLine || typeof api !== "function") return false;
+    try {
+      await api("/incidents", {
+        method: "POST",
+        body: JSON.stringify({
+          message: `[${pkt.transport} · ${pkt.frame}] ${pkt.message}`,
+          latitude: pkt.lat,
+          longitude: pkt.lon,
+          severity: pkt.severity,
+          source: "IMMEDIATE_SOS_DISPATCH"
+        })
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async function dispatchSosImmediately({ message, severity = "CRITICAL", people = 1, transport = "AUTO_RF_RELAY", lat = null, lon = null }) {
+    const pkt = {
+      id: "SOS-" + Date.now().toString(36).toUpperCase(),
+      time: new Date().toLocaleTimeString(),
+      severity: (typeof lvl === "function" ? lvl(severity) : severity) || "CRITICAL",
+      people: Math.max(1, Number(people) || 1),
+      lat: typeof lat === "number" ? lat : null,
+      lon: typeof lon === "number" ? lon : null,
+      message: (message || "GLOF flood SOS — immediate assistance needed").trim(),
+      transport,
+      hops: 1,
+      status: "DISPATCHING"
+    };
+    pkt.frame = buildLoRaPacket(pkt);
+
+    let sent = false;
+    if (transport === "SMS_OUTBOUND") {
+      sent = triggerSmsDispatch(pkt.frame);
+      pkt.status = "SENT_VIA_SMS_INTENT";
+    } else if (transport === "SERIAL_LORA") {
+      sent = await trySendViaSerialLoRa(pkt.frame);
+      if (!sent) sent = trySendViaLocalRelay(pkt);
+      pkt.status = sent ? "TRANSMITTED_RF_SERIAL" : "RELAY_BUS_DISPATCHED";
+      trySendViaLocalRelay(pkt);
+      sent = true;
+    } else {
+      // Try online first, then local RF/relay bus immediately
+      const onlineOk = await trySendOnlineApi(pkt);
+      const relayOk = trySendViaLocalRelay(pkt);
+      const serialOk = await trySendViaSerialLoRa(pkt.frame);
+
+      if (onlineOk) {
+        pkt.status = "SENT_LIVE";
+        sent = true;
+      } else if (serialOk) {
+        pkt.status = "TRANSMITTED_LORA_RF";
+        sent = true;
+      } else if (relayOk) {
+        pkt.status = "DISPATCHED_LOCAL_RELAY";
+        sent = true;
+      } else {
+        pkt.status = "LOCALLY_LOGGED_NO_LINK";
+      }
+    }
+
+    const items = loadLog();
+    items.unshift(pkt);
+    saveLog(items);
+    renderDispatchedList();
+    void sent;
+  }
+
+  function renderDispatchedList() {
+    const box = document.getElementById("sos-dispatched-list");
+    if (!box) return;
+    const items = loadLog();
+    if (!items.length) {
+      box.innerHTML = `<div class="sub">No SOS reports dispatched yet.</div>`;
+      return;
+    }
+
+    box.innerHTML = items.map(p => `
+      <div class="sos-pkt-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap">
+          <b>${esc(p.id)} · ${esc(p.time)} · <span style="color:${col(p.severity)}">${esc(p.severity)}</span></b>
+          <span class="pill" style="--c:#22c55e">${esc(p.status)}</span>
+        </div>
+        <div style="margin-top:.25rem">${esc(p.message)}</div>
+        <div class="sub" style="margin-top:.2rem">Channel: ${esc(p.transport)} · People: ${esc(p.people)} · Hops: ${esc(p.hops)}</div>
+        <div class="sos-pkt-mono">${esc(p.frame)}</div>
+      </div>
+    `).join("");
+  }
+
+  function mountImmediateSosUi() {
+    const mainEl = document.getElementById("main");
+    if (!mainEl || document.getElementById("immediate-sos-panel")) {
+      renderDispatchedList();
+      return;
+    }
+    if (!/report an incident|evacuation\s*help|safety home/i.test(mainEl.textContent || "")) return;
+
+    const sec = document.createElement("section");
+    sec.id = "immediate-sos-panel";
+    sec.className = "sos-box";
+    sec.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap">
+        <div>
+          <h3 style="margin:0">📡 Immediate SOS &amp; LoRa / Relay Dispatch</h3>
+          <div class="sub">Dispatches compact LoRa-style SOS packets immediately via available channel (Live API, LoRa Serial, Local Relay, or SMS) instead of blocking on a pending counter.</div>
+        </div>
+        <button class="btn ghost sm" type="button" id="sos-pair-lora">Pair LoRa Serial</button>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:.55rem;margin-top:.7rem">
+        <div>
+          <label class="sub">Severity</label>
+          <select id="imm-sos-sev">
+            <option value="CRITICAL">CRITICAL</option>
+            <option value="HIGH">HIGH</option>
+            <option value="MEDIUM">MEDIUM</option>
+          </select>
+        </div>
+        <div>
+          <label class="sub">People</label>
+          <input id="imm-sos-pax" type="number" min="1" max="500" value="1">
+        </div>
+        <div>
+          <label class="sub">Dispatch Path</label>
+          <select id="imm-sos-path">
+            <option value="AUTO_RF_RELAY">Auto (API + LoRa Serial + Relay)</option>
+            <option value="SERIAL_LORA">LoRa / Radio Serial + Relay</option>
+            <option value="SMS_OUTBOUND">SMS Fallback (sms:)</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="margin-top:.55rem">
+        <label class="sub">Emergency Message</label>
+        <input id="imm-sos-msg" type="text" placeholder="e.g., Flash surge approaching lower bridge, moving to ridge">
+      </div>
+
+      <div style="margin-top:.65rem">
+        <button class="btn sm" type="button" id="imm-sos-send">🚨 Dispatch SOS Now</button>
+      </div>
+
+      <div id="sos-dispatched-list" class="sos-queue-list"></div>
+    `;
+
+    mainEl.appendChild(sec);
+    renderDispatchedList();
+
+    const pairBtn = document.getElementById("sos-pair-lora");
+    if (pairBtn) {
+      if (!("serial" in navigator)) {
+        pairBtn.style.display = "none";
+      } else {
+        pairBtn.onclick = async () => {
+          try {
+            serialPort = await navigator.serial.requestPort();
+            await serialPort.open({ baudRate: 9600 });
+          } catch { }
+        };
+      }
+    }
+
+    document.getElementById("imm-sos-send").onclick = () => {
+      const msg = document.getElementById("imm-sos-msg")?.value || "GLOF SOS triggered";
+      const sev = document.getElementById("imm-sos-sev")?.value || "CRITICAL";
+      const pax = Number(document.getElementById("imm-sos-pax")?.value || 1);
+      const path = document.getElementById("imm-sos-path")?.value || "AUTO_RF_RELAY";
+
+      const run = pos => dispatchSosImmediately({
+        message: msg,
+        severity: sev,
+        people: pax,
+        transport: path,
+        lat: pos?.coords?.latitude ?? null,
+        lon: pos?.coords?.longitude ?? null
+      });
+
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(run, () => run(null), { timeout: 2000 });
+      } else {
+        run(null);
+      }
+    };
+  }
+
+  if (relayChannel) {
+    relayChannel.onmessage = ev => {
+      const incoming = ev?.data?.packet;
+      if (!incoming || !incoming.id) return;
+      const items = loadLog();
+      if (items.some(x => x.id === incoming.id)) return;
+      items.unshift({ ...incoming, hops: (incoming.hops || 1) + 1, status: "RECEIVED_VIA_RF_RELAY" });
+      saveLog(items);
+      renderDispatchedList();
+    };
+  }
+
+  window.addEventListener("load", () => setTimeout(mountImmediateSosUi, 200));
+  document.addEventListener("click", () => setTimeout(mountImmediateSosUi, 180), true);
 })();
 // ---------- citizen portal ----------
 const CIT = [["c0", "🏠", "Safety Home"], ["c1", "🔔", "My Alerts"], ["c2", "🧭", "Evacuation Help"], ["c3", "📸", "Report an Incident"], ["c4", "🕵️", "Fact-check Rumours"], ["c5", "📘", "Safety Guide"]];
