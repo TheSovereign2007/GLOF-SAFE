@@ -4505,13 +4505,15 @@
       }
 
       function isSafetyHomeView(mainEl) {
-        const txt = (mainEl?.innerText || "").toLowerCase();
-        const isEvac = /your nearest lake|show evacuation plan|safe route & shelters/i.test(txt);
-        const isGuide = /safety guide|what to do before, during and after/i.test(txt);
-        const isReport = /report an incident/i.test(txt) && !/where are you/i.test(txt);
-        if (isEvac || isGuide || isReport) return false;
-        return /where are you|safe|glacial lakes along your river corridor|safety home/i.test(txt);
-      }
+    const txt = (mainEl?.innerText || "").toLowerCase();
+    const isAlertsOrGov =
+      /alert\s*center|my\s*alerts|auto-scan|command\s*centre|live\s*monitoring|pre-disaster|post-disaster|historical\s*records|glacial\s*lake\s*0[1-9]_/i.test(txt);
+    const isEvac = /your nearest lake|show evacuation plan|safe route & shelters/i.test(txt);
+    const isGuide = /safety guide|what to do before, during and after/i.test(txt);
+    const isReport = /report an incident/i.test(txt) && !/where are you/i.test(txt);
+    if (isAlertsOrGov || isEvac || isGuide || isReport) return false;
+    return /where are you|glacial lakes along your river corridor|hello,/i.test(txt);
+  }
 
       function mountImmediateSosUi() {
         const mainEl = document.getElementById("main");
@@ -4786,12 +4788,14 @@
   }
 
   function isGovernmentView() {
-    const headerTxt = (document.querySelector("header, nav, .topbar, .navbar")?.innerText || "").toLowerCase();
+    const topBarTxt = (
+      document.querySelector("header, nav, .topbar, .navbar, [class*='header'], [class*='nav']")?.innerText || ""
+    ).toLowerCase();
     const mainTxt = (document.getElementById("main")?.innerText || "").toLowerCase();
-    if (/demo citizen|\bcitizen\b/i.test(headerTxt) && !/government|demo officer/i.test(headerTxt)) {
-      return false;
-    }
-    return /government|demo officer|command\s*centre|alert\s*center|incident\s*reports|live\s*monitoring/i.test(headerTxt + " " + mainTxt);
+
+    if (/\bgovernment\b|\bdemo officer\b|\bofficer\b/i.test(topBarTxt)) return true;
+    if (/\bcitizen\b|\bdemo citizen\b/i.test(topBarTxt)) return false;
+    return /command\s*centre|alert\s*center|incident\s*reports|live\s*monitoring/i.test(mainTxt);
   }
 
   function isSosPacket(pkt) {
