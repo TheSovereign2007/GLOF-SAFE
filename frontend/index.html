@@ -347,6 +347,29 @@ pre{background:color-mix(in srgb,var(--bg) 70%,transparent);padding:0.875rem;bor
   background: rgba(255, 255, 255, .02);
   font-size: .84rem;
 }
+aside#gis-drawer.gis-drawer .kv {
+  display: grid !important;
+  grid-template-columns: minmax(96px, auto) minmax(0, 1fr) !important;
+  gap: .42rem .75rem !important;
+  align-items: center !important;
+}
+aside#gis-drawer.gis-drawer .kv > span {
+  font-size: .78rem !important;
+  color: var(--mute) !important;
+  white-space: nowrap !important;
+}
+aside#gis-drawer.gis-drawer .kv > b {
+  font-size: .79rem !important;
+  font-weight: 700 !important;
+  text-align: right !important;
+  white-space: normal !important;
+  word-break: normal !important;
+  overflow-wrap: break-word !important;
+  min-width: 0 !important;
+}
+aside#gis-drawer.gis-drawer .pill {
+  white-space: nowrap !important;
+}
 </style>
 </head>
 <body><div id="app"></div>
@@ -1966,18 +1989,96 @@ async function mountEvacuationOfflineMap(selectedLakeObj, userLat = 27.90, userL
   if (!host || typeof L === "undefined") return;
 
   if (evacMap) { evacMap.remove(); evacMap = null; }
-  evacMap = L.map("evac-offline-map").setView([userLat, userLon], 8);
+  evacMap = L.map("evac-offline-map").setView([userLat, userLon], 9);
   await createCachedTileLayer(evacMap);
 
   const boundsPts = [[userLat, userLon]];
-  L.circleMarker([userLat, userLon], { radius: 7, color: "#fff", fillColor: "#38bdf8", fillOpacity: 1 })
-    .bindTooltip("Your Reference Point").addTo(evacMap);
+
+  // Build shelter pool: existing CZ_P entries + corridor & lake high-ground staging camps
+  const shelters = [];
+  if (Array.isArray(CZ_P)) {
+    CZ_P.forEach(p => {
+      shelters.push({
+        name: p[7] || "Safe High Ground",
+        basin: p[2] || "Himalayan Basin",
+        gainM: p[6] ?? 80,
+        lat: Number(p[3]) + Number(p[8] || 0),
+        lon: Number(p[4]) + Number(p[9] || 0),
+        verified: true
+      });
+    });
+  }
+
+  // Add staging camps along river corridors & monitored lakes so every region has nearby options
+  if (typeof CZ_RIVERS === "object" && CZ_RIVERS) {
+    Object.values(CZ_RIVERS).forEach(([rName, bName, coords], rIdx) => {
+      if (!Array.isArray(coords)) return;
+      coords.forEach((pt, idx) => {
+        if (idx % 2 === 1) {
+          shelters.push({
+            name: `${rName} Ridge Camp #${idx}`,
+            basin: bName || "Corridor",
+            gainM: Math.max(60, Number(pt[2] || 120)),
+            lat: Number(pt[0]) + 0.012 * ((rIdx % 2 === 0) ? 1 : -1),
+            lon: Number(pt[1]) + 0.012,
+            verified: false
+          });
+        }
+      });
+    });
+  }
+
+  (Array.isArray(lakes) ? lakes : []).forEach((lk, i) => {
+    if (typeof lk.latitude === "number" && typeof lk.longitude === "number") {
+      shelters.push({
+        name: `${lk.name || `Lake #${i + 1}`} High-Ground Shelter`,
+        basin: lk.basin || "Glacial Basin",
+        gainM: 95,
+        lat: lk.latitude + 0.018,
+        lon: lk.longitude - 0.015,
+        verified: false
+      });
+    }
+  });
+
+  // Also check if the page's Safe Route card lists explicit Safe Zone Lat/Lon
+  let explicitSafe = null;
+  const pageText = document.getElementById("main")?.textContent || "";
+  const latMatch = pageText.match(/Safe Zone Latitude\s*([-\d.]+)/i);
+  const lonMatch = pageText.match(/Safe Zone Longitude\s*([-\d.]+)/i);
+  const nameMatch = pageText.match(/Safe Zone\s+([^\n]+)/i);
+  if (latMatch && lonMatch) {
+    const eLat = parseFloat(latMatch[1]);
+    const eLon = parseFloat(lonMatch[1]);
+    if (!Number.isNaN(eLat) && !Number.isNaN(eLon)) {
+      explicitSafe = {
+        name: nameMatch ? nameMatch[1].trim() : "Designated Safe Zone",
+        basin: "Evacuation Plan",
+        gainM: 85,
+        lat: eLat,
+        lon: eLon,
+        verified: true
+      };
+    }
+  }
+
+  // Pick nearest shelter to selected lake / user point
+  let nearestShelter = explicitSafe;
+  if (!nearestShelter && shelters.length) {
+    let bestD = Infinity;
+    shelters.forEach(s => {
+      const d = typeof czHav === "function"
+        ? czHav(userLat, userLon, s.lat, s.lon)
+        : Math.hypot(s.lat - userLat, s.lon - userLon) * 111;
+      if (d < bestD) { bestD = d; nearestShelter = s; }
+    });
+  }
 
   if (typeof CZ_RIVERS === "object" && CZ_RIVERS) {
     Object.values(CZ_RIVERS).forEach(([rName, bName, coords]) => {
       const latLngs = (coords || []).map(p => [p[0], p[1]]);
       if (latLngs.length > 1) {
-        L.polyline(latLngs, { color: "#0ea5e9", weight: 2.5, opacity: 0.75 })
+        L.polyline(latLngs, { color: "#0ea5e9", weight: 2.2, opacity: 0.65 })
           .bindTooltip(`${rName} (${bName})`).addTo(evacMap);
       }
     });
@@ -1990,16 +2091,38 @@ async function mountEvacuationOfflineMap(selectedLakeObj, userLat = 27.90, userL
     }).bindTooltip(`Lake: ${selectedLakeObj.name}`).addTo(evacMap);
   }
 
-  if (Array.isArray(CZ_P)) {
-    CZ_P.forEach(p => {
-      const sLat = p[3] + p[8], sLon = p[4] + p[9];
-      L.circleMarker([sLat, sLon], { radius: 6, color: "#fff", fillColor: "#10b981", fillOpacity: 0.9 })
-        .bindTooltip(`Safe Zone: ${p[7]} (+${p[6]} m)`).addTo(evacMap);
-    });
+  L.circleMarker([userLat, userLon], {
+    radius: 7, color: "#fff", fillColor: "#38bdf8", fillOpacity: 1
+  }).bindTooltip("Evacuation Start / Reference").addTo(evacMap);
+
+  shelters.slice(0, 60).forEach(s => {
+    const isTarget = nearestShelter && Math.abs(s.lat - nearestShelter.lat) < 1e-5 && Math.abs(s.lon - nearestShelter.lon) < 1e-5;
+    L.circleMarker([s.lat, s.lon], {
+      radius: isTarget ? 8 : 5.5,
+      color: "#fff",
+      weight: isTarget ? 2 : 1.2,
+      fillColor: isTarget ? "#22c55e" : "#10b981",
+      fillOpacity: isTarget ? 1 : 0.8
+    }).bindTooltip(`${isTarget ? "★ Nearest Camp: " : "Camp/Shelter: "}${s.name} (+${s.gainM} m)`).addTo(evacMap);
+  });
+
+  if (nearestShelter) {
+    boundsPts.push([nearestShelter.lat, nearestShelter.lon]);
+    const route = await fetchRouteWithOfflineFallback(userLat, userLon, nearestShelter.lat, nearestShelter.lon);
+    if (route.coords.length > 1) {
+      L.polyline(route.coords, {
+        color: "#22c55e",
+        weight: 4,
+        opacity: 0.95,
+        dashArray: route.mode === "ONLINE_OSRM" ? null : "7, 6"
+      }).bindTooltip(
+        `Route to ${nearestShelter.name}${route.distanceKm != null ? ` · ${route.distanceKm} km (~${route.durationMin} min)` : ""}`
+      ).addTo(evacMap);
+    }
   }
 
   if (boundsPts.length > 1) {
-    evacMap.fitBounds(L.latLngBounds(boundsPts).pad(0.3));
+    evacMap.fitBounds(L.latLngBounds(boundsPts).pad(0.25));
   }
 }
 (function hookCitizenPortalUpgrades() {
