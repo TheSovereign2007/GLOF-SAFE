@@ -287,6 +287,66 @@ pre{background:color-mix(in srgb,var(--bg) 70%,transparent);padding:0.875rem;bor
   cursor: pointer;
   flex: none;
 }
+.citizen-alert-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, .76);
+  backdrop-filter: blur(6px);
+  z-index: 9999;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+.citizen-alert-modal-backdrop.open { display: flex; }
+.citizen-alert-modal {
+  width: min(680px, 96vw);
+  max-height: 88vh;
+  overflow-y: auto;
+  background: var(--card, #111827);
+  border: 1px solid rgba(255, 255, 255, .16);
+  border-radius: 16px;
+  padding: 1.1rem 1.2rem;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .55);
+}
+.citizen-alert-modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: .75rem;
+  border-bottom: 1px solid rgba(255, 255, 255, .1);
+  padding-bottom: .75rem;
+  margin-bottom: .9rem;
+}
+.citizen-route-map {
+  width: 100%;
+  height: 240px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .12);
+  margin: .75rem 0;
+}
+.evac-offline-map {
+  width: 100%;
+  height: 320px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .14);
+  margin-top: .65rem;
+}
+.safety-tips-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: .6rem;
+  margin-top: .5rem;
+}
+.safety-tip-card {
+  border: 1px solid rgba(255, 255, 255, .1);
+  border-radius: 10px;
+  padding: .65rem .75rem;
+  background: rgba(255, 255, 255, .02);
+  font-size: .84rem;
+}
 </style>
 </head>
 <body><div id="app"></div>
@@ -1100,88 +1160,88 @@ async function fetchGisWeather(lat, lon) {
   }
 }
 
-function buildSmoothFloodRibbon(lake, reachKm) {
+function buildRealisticFloodPolygon(lake, reachKm) {
   const lat = Number(lake.latitude);
   const lon = Number(lake.longitude);
+  const seed = ((Number(lake.id) || 1) * 97 + Math.round(Math.abs(lat * 100) + Math.abs(lon * 100))) % 997;
+
+  const wobble = (idx, amp = 0.22) =>
+    1 +
+    Math.sin(idx * 1.7 + seed * 0.13) * amp +
+    Math.cos(idx * 3.1 - seed * 0.07) * (amp * 0.55);
+
   const latScale = 1 / 110.57;
   const lonScale = 1 / (111.32 * Math.max(0.25, Math.cos(lat * Math.PI / 180)));
 
-  // Pull river polylines from czR if present, otherwise from CZ_RIVERS
-  const riverList = [];
-  if (typeof czR === "object" && czR) {
+  let bestRiver = null, bestProj = null;
+  if (typeof czR === "object" && typeof czProj === "function") {
     Object.values(czR).forEach(r => {
-      if (Array.isArray(r?.pts) && r.pts.length > 1) riverList.push(r.pts);
-    });
-  }
-  if (!riverList.length && typeof CZ_RIVERS === "object" && CZ_RIVERS) {
-    Object.values(CZ_RIVERS).forEach(entry => {
-      const pts = Array.isArray(entry?.[2]) ? entry[2].map(p => [p[0], p[1]]) : [];
-      if (pts.length > 1) riverList.push(pts);
+      const p = czProj(r, lat, lon);
+      if (!bestProj || p.d < bestProj.d) { bestProj = p; bestRiver = r; }
     });
   }
 
-  // Find closest vertex on any river corridor
-  let bestPts = null, bestIdx = 0, bestDist = Infinity;
-  riverList.forEach(pts => {
-    pts.forEach((p, i) => {
-      const d = Math.hypot((p[0] - lat) / latScale, (p[1] - lon) / lonScale);
-      if (d < bestDist) { bestDist = d; bestPts = pts; bestIdx = i; }
-    });
-  });
+  if (bestRiver && bestProj && bestProj.d <= 45 && Array.isArray(bestRiver.pts) && bestRiver.pts.length > 1) {
+    const startCh = Math.max(0, bestProj.ch - reachKm * 0.25);
+    const endCh = Math.min(bestRiver.len, bestProj.ch + reachKm * 1.35);
+    const segs = 14;
+    const leftBank = [];
+    const rightBank = [];
 
-  if (bestPts && bestDist <= 180) {
-    // Walk downstream along river vertices up to reachKm * 1.4
-    const maxArcKm = Math.max(0.6, reachKm * 1.4);
-    const spine = [[lat, lon]];
-    let accKm = 0;
-
-    for (let i = bestIdx; i < bestPts.length; i++) {
-      const prev = spine[spine.length - 1];
-      const curr = [bestPts[i][0], bestPts[i][1]];
-      const segKm = Math.hypot((curr[0] - prev[0]) / latScale, (curr[1] - prev[1]) / lonScale);
-      if (segKm < 0.05) continue;
-      if (accKm + segKm >= maxArcKm) {
-        const t = (maxArcKm - accKm) / segKm;
-        spine.push([prev[0] + (curr[0] - prev[0]) * t, prev[1] + (curr[1] - prev[1]) * t]);
-        break;
+    const pointAtCh = ch => {
+      const clamped = Math.min(Math.max(ch, 0), bestRiver.len);
+      for (let i = 0; i < bestRiver.pts.length - 1; i++) {
+        if (clamped <= bestRiver.cum[i + 1] || i === bestRiver.pts.length - 2) {
+          const span = Math.max(bestRiver.cum[i + 1] - bestRiver.cum[i], 1e-9);
+          const t = Math.max(0, Math.min(1, (clamped - bestRiver.cum[i]) / span));
+          return [
+            bestRiver.pts[i][0] + (bestRiver.pts[i + 1][0] - bestRiver.pts[i][0]) * t,
+            bestRiver.pts[i][1] + (bestRiver.pts[i + 1][1] - bestRiver.pts[i][1]) * t
+          ];
+        }
       }
-      spine.push(curr);
-      accKm += segKm;
+      return [lat, lon];
+    };
+
+    for (let i = 0; i <= segs; i++) {
+      const frac = i / segs;
+      const ch = startCh + (endCh - startCh) * frac;
+      const [cLat, cLon] = pointAtCh(ch);
+      const [nLat, nLon] = pointAtCh(Math.min(bestRiver.len, ch + 0.8));
+
+      const dLat = nLat - cLat;
+      const dLon = nLon - cLon;
+      const mag = Math.hypot(dLat, dLon) || 1;
+      const nrmLat = -dLon / mag;
+      const nrmLon = dLat / mag;
+
+      const taper = Math.sin(Math.PI * Math.pow(frac, 0.75));
+      const baseHalfKm = Math.max(0.18, reachKm * 0.34 * taper);
+      const lWidth = baseHalfKm * wobble(i * 2 + 1, 0.32);
+      const rWidth = baseHalfKm * wobble(i * 2 + 2, 0.32);
+
+      leftBank.push([cLat + nrmLat * lWidth * latScale, cLon + nrmLon * lWidth * lonScale]);
+      rightBank.push([cLat - nrmLat * rWidth * latScale, cLon - nrmLon * rWidth * lonScale]);
     }
 
-    if (spine.length >= 2) {
-      const left = [], right = [];
-      const n = spine.length;
-      for (let i = 0; i < n; i++) {
-        const u = i / Math.max(1, n - 1);
-        const [cLat, cLon] = spine[i];
-        const [nLat, nLon] = spine[Math.min(n - 1, i + 1)];
-        const [pLat, pLon] = spine[Math.max(0, i - 1)];
-        const dLat = nLat - pLat;
-        const dLon = nLon - pLon;
-        const mag = Math.hypot(dLat, dLon) || 1;
-        const nrmLat = -dLon / mag;
-        const nrmLon = dLat / mag;
-
-        const taper = Math.sin(Math.PI * Math.pow(u, 0.65));
-        const halfW = Math.max(0.18, reachKm * 0.22 * taper);
-
-        left.push([cLat + nrmLat * halfW * latScale, cLon + nrmLon * halfW * lonScale]);
-        right.push([cLat - nrmLat * halfW * latScale, cLon - nrmLon * halfW * lonScale]);
-      }
-      return [...left, ...right.reverse()];
-    }
+    return [...leftBank, ...rightBank.reverse()];
   }
 
-  // Soft tilted valley contour fallback
-  const pts = [], count = 32;
-  const rxKm = Math.max(0.25, reachKm * 0.45);
-  const ryKm = Math.max(0.25, reachKm * 0.95);
-  for (let i = 0; i < count; i++) {
-    const a = (i / count) * Math.PI * 2;
-    pts.push([lat + Math.sin(a) * ryKm * latScale, lon + Math.cos(a) * rxKm * lonScale]);
+  const verts = 28;
+  const poly = [];
+  for (let i = 0; i < verts; i++) {
+    const theta = (i / verts) * Math.PI * 2;
+    const radialFactor =
+      wobble(i, 0.24) *
+      (1 + 0.22 * Math.cos(theta * 2 + seed * 0.2)) *
+      (1 + 0.14 * Math.sin(theta * 3 - seed * 0.15));
+    const rKm = Math.max(0.15, reachKm * 0.72 * radialFactor);
+    poly.push([
+      lat + Math.sin(theta) * rKm * latScale,
+      lon + Math.cos(theta) * rKm * lonScale
+    ]);
   }
-  return pts;
+  return poly;
 }
 
 function renderGisInundationStep(lake, pct) {
@@ -1192,18 +1252,18 @@ function renderGisInundationStep(lake, pct) {
   const normRisk = lvl(lake.risk_level) || "LOW";
   const maxReachKm = ({ CRITICAL: 25, HIGH: 15, MEDIUM: 8, LOW: 4 })[normRisk] ?? 5;
   const reachKm = +(maxReachKm * (gisSimStep / 100)).toFixed(2);
-  const areaKm2 = +(Math.PI * reachKm * reachKm * 0.45).toFixed(2);
+  const areaKm2 = +(Math.PI * reachKm * reachKm * 0.68).toFixed(2);
 
   if (gisSimStep > 0 && reachKm > 0) {
     const intensity = gisSimStep / 100;
-    const coords = buildSmoothFloodRibbon(lake, reachKm);
+    const coords = buildRealisticFloodPolygon(lake, reachKm);
     L.polygon(coords, {
       color: "#0284c7",
-      weight: 2,
-      opacity: 0.9,
+      weight: 1.8,
+      opacity: 0.88,
       fillColor: "#0ea5e9",
-      fillOpacity: Math.min(0.55, 0.16 + intensity * 0.36)
-    }).bindTooltip(`Corridor flood ribbon (${gisSimStep}%): ~${reachKm} km reach · ~${areaKm2} km²`).addTo(gisInundationLayer);
+      fillOpacity: Math.min(0.56, 0.16 + intensity * 0.38)
+    }).bindTooltip(`Inundation extent (${gisSimStep}%): ~${reachKm} km reach · ~${areaKm2} km²`).addTo(gisInundationLayer);
   }
 
   const radEl = document.getElementById("gis-sim-rad");
@@ -1553,7 +1613,482 @@ function openGisExplorer() {
 
   mountGisMap("ALL");
 }
+const GLOF_TILE_CACHE = "glof-safe-gis-tiles-v1";
+let citizenPopupMap = null;
+let evacMap = null;
+let activeUrgentAlertState = null;
 
+async function createCachedTileLayer(mapInstance, preferredUrl = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png") {
+  const CachedLayer = L.TileLayer.extend({
+    createTile(coords, done) {
+      const tile = document.createElement("img");
+      tile.alt = "";
+      tile.setAttribute("role", "presentation");
+
+      const url = this.getTileUrl(coords);
+      const loadFromCacheOrNet = async () => {
+        try {
+          if ("caches" in window) {
+            const cache = await caches.open(GLOF_TILE_CACHE);
+            const cachedResp = await cache.match(url);
+            if (cachedResp) {
+              const blob = await cachedResp.blob();
+              tile.src = URL.createObjectURL(blob);
+              done(null, tile);
+              return;
+            }
+          }
+        } catch { }
+
+        tile.onload = () => {
+          if ("caches" in window && navigator.onLine) {
+            fetch(url, { mode: "cors" })
+              .then(r => r.ok ? caches.open(GLOF_TILE_CACHE).then(c => c.put(url, r)) : null)
+              .catch(() => { });
+          }
+          done(null, tile);
+        };
+        tile.onerror = async () => {
+          if ("caches" in window) {
+            try {
+              const cache = await caches.open(GLOF_TILE_CACHE);
+              const fallback = await cache.match(url);
+              if (fallback) {
+                tile.src = URL.createObjectURL(await fallback.blob());
+                done(null, tile);
+                return;
+              }
+            } catch { }
+          }
+          // Offline placeholder tile so map stays usable even with zero tile cache
+          const canvas = document.createElement("canvas");
+          canvas.width = 256;
+          canvas.height = 256;
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#0f172a";
+          ctx.fillRect(0, 0, 256, 256);
+          ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(0.5, 0.5, 255, 255);
+          ctx.fillStyle = "rgba(148, 163, 184, 0.45)";
+          ctx.font = "11px sans-serif";
+          ctx.fillText(`Offline ${coords.z}/${coords.x}/${coords.y}`, 14, 24);
+          tile.src = canvas.toDataURL();
+          done(null, tile);
+        };
+        tile.src = url;
+      };
+
+      loadFromCacheOrNet();
+      return tile;
+    }
+  });
+
+  const layer = new CachedLayer(preferredUrl, {
+    attribution: "© OpenStreetMap (Cached Offline Support)",
+    crossOrigin: true
+  });
+  layer.addTo(mapInstance);
+  return layer;
+}
+
+function evaluateCitizenProximityRisk(userLat, userLon, corridorLakes = []) {
+  const reachByTier = { CRITICAL: 35, HIGH: 22, MEDIUM: 12, LOW: 5 };
+  let highestTier = "SAFE";
+  let closestLake = null;
+  let closestDistKm = Infinity;
+
+  const rank = { SAFE: 0, LOW: 1, MEDIUM: 2, HIGH: 3, CRITICAL: 4 };
+  const candidates = Array.isArray(corridorLakes) && corridorLakes.length
+    ? corridorLakes
+    : (Array.isArray(lakes) ? lakes : []);
+
+  candidates.forEach(l => {
+    const tier = lvl(l.risk_level) || "LOW";
+    const rKm = reachByTier[tier] ?? 5;
+    let distKm = null;
+    if (
+      typeof userLat === "number" && typeof userLon === "number" &&
+      typeof l.latitude === "number" && typeof l.longitude === "number" &&
+      typeof czHav === "function"
+    ) {
+      distKm = czHav(userLat, userLon, l.latitude, l.longitude);
+      if (distKm < closestDistKm) {
+        closestDistKm = distKm;
+        closestLake = l;
+      }
+    }
+    const isNear = distKm == null ? (tier === "CRITICAL" || tier === "HIGH") : (distKm <= rKm);
+    if (isNear && rank[tier] > rank[highestTier]) {
+      highestTier = tier;
+    }
+  });
+
+  if (highestTier === "SAFE" && activeUrgentAlertState) {
+    const alertTier = lvl(activeUrgentAlertState.risk_level || activeUrgentAlertState.severity) || "HIGH";
+    if (rank[alertTier] >= rank.HIGH) highestTier = alertTier;
+  }
+
+  return {
+    tier: highestTier,
+    closestLake,
+    closestDistKm: Number.isFinite(closestDistKm) ? +closestDistKm.toFixed(1) : null
+  };
+}
+
+function applyDynamicCitizenStatusCard(userLat, userLon, corridorLakes = []) {
+  const prox = evaluateCitizenProximityRisk(userLat, userLon, corridorLakes);
+  const statusCard = document.querySelector(".citizen-status-card, .status-banner, [data-citizen-status]");
+  const headingEl = statusCard?.querySelector("h1, h2, .status-title, [data-status-title]");
+  const descEl = statusCard?.querySelector("p, .status-sub, [data-status-sub]");
+
+  if (!statusCard || !headingEl) return prox;
+
+  if (prox.tier === "CRITICAL" || prox.tier === "HIGH") {
+    headingEl.textContent = prox.tier === "CRITICAL" ? "EVACUATE NOW · CRITICAL" : "FLOOD WARNING · HIGH RISK";
+    if (descEl) {
+      const lakeName = prox.closestLake?.name || activeUrgentAlertState?.lake_name || "nearby glacial lake";
+      const distTxt = prox.closestDistKm != null ? `${prox.closestDistKm} km away` : "along your corridor";
+      descEl.textContent = `Elevated threat linked to ${lakeName} (${distTxt}). Move to safe high ground immediately and follow official alerts.`;
+    }
+    statusCard.style.borderColor = prox.tier === "CRITICAL" ? "#ef4444" : "#f97316";
+    statusCard.style.background = prox.tier === "CRITICAL"
+      ? "linear-gradient(135deg, rgba(127,29,29,.65), rgba(15,23,42,.92))"
+      : "linear-gradient(135deg, rgba(124,45,18,.62), rgba(15,23,42,.92))";
+  } else if (prox.tier === "MEDIUM") {
+    headingEl.textContent = "ELEVATED WATCH · MEDIUM";
+    if (descEl) {
+      descEl.textContent = "Moderate lake/corridor activity detected nearby. Stay alert, keep your phone charged, and review your safe high ground.";
+    }
+    statusCard.style.borderColor = "#eab308";
+  } else {
+    headingEl.textContent = "SAFE";
+    if (descEl) {
+      descEl.textContent = "No active high-severity GLOF threat along this corridor. Stay alert and keep your phone on.";
+    }
+    statusCard.style.borderColor = "";
+    statusCard.style.background = "";
+  }
+
+  return prox;
+}
+
+async function fetchRouteWithOfflineFallback(fromLat, fromLon, toLat, toLon) {
+  const fallbackCoords = [[fromLat, fromLon], [toLat, toLon]];
+  if (
+    typeof fromLat !== "number" || typeof fromLon !== "number" ||
+    typeof toLat !== "number" || typeof toLon !== "number"
+  ) {
+    return { mode: "OFFLINE_CACHED", coords: [], distanceKm: null, durationMin: null };
+  }
+
+  if (navigator.onLine) {
+    try {
+      const url = `https://router.project-osrm.org/route/v1/driving/${fromLon},${fromLat};${toLon},${toLat}?overview=full&geometries=geojson`;
+      const res = await fetch(url);
+      if (res.ok) {
+        const json = await res.json();
+        const route = json?.routes?.[0];
+        if (route?.geometry?.coordinates?.length) {
+          return {
+            mode: "ONLINE_OSRM",
+            coords: route.geometry.coordinates.map(c => [c[1], c[0]]),
+            distanceKm: +(route.distance / 1000).toFixed(2),
+            durationMin: Math.max(1, Math.round(route.duration / 60))
+          };
+        }
+      }
+    } catch { }
+  }
+
+  const distKm = typeof czHav === "function" ? +czHav(fromLat, fromLon, toLat, toLon).toFixed(2) : null;
+  return {
+    mode: "OFFLINE_CACHED",
+    coords: fallbackCoords,
+    distanceKm: distKm,
+    durationMin: distKm != null ? Math.max(2, Math.round(distKm * 12)) : null
+  };
+}
+
+function ensureCitizenAlertModal() {
+  let backdrop = document.getElementById("citizen-alert-modal-backdrop");
+  if (backdrop) return backdrop;
+
+  backdrop = document.createElement("div");
+  backdrop.id = "citizen-alert-modal-backdrop";
+  backdrop.className = "citizen-alert-modal-backdrop";
+  backdrop.innerHTML = `
+    <div class="citizen-alert-modal" role="dialog" aria-modal="true" aria-labelledby="cam-title">
+      <div class="citizen-alert-modal-head">
+        <div>
+          <span class="pill" id="cam-tier" style="--c:#ef4444">URGENT ALERT</span>
+          <h3 id="cam-title" style="margin:.35rem 0 0">Emergency Flood Advisory</h3>
+          <div class="sub" id="cam-sub"></div>
+        </div>
+        <button class="btn sm" type="button" id="cam-close">✕ Close</button>
+      </div>
+      <div id="cam-body"></div>
+    </div>
+  `;
+  document.body.appendChild(backdrop);
+
+  const closeModal = () => {
+    backdrop.classList.remove("open");
+    if (citizenPopupMap) { citizenPopupMap.remove(); citizenPopupMap = null; }
+  };
+  document.getElementById("cam-close").onclick = closeModal;
+  backdrop.onclick = e => { if (e.target === backdrop) closeModal(); };
+  return backdrop;
+}
+
+async function openCitizenAlertPopup(alertItem = {}) {
+  const backdrop = ensureCitizenAlertModal();
+  const titleEl = document.getElementById("cam-title");
+  const subEl = document.getElementById("cam-sub");
+  const tierEl = document.getElementById("cam-tier");
+  const bodyEl = document.getElementById("cam-body");
+
+  const lakeName = alertItem.lake_name || alertItem.title || "Monitored Glacial Lake";
+  const severity = lvl(alertItem.risk_level || alertItem.severity) || "HIGH";
+  titleEl.textContent = `🚨 ${lakeName} — ${severity}`;
+  subEl.textContent = alertItem.message || "Immediate situational guidance & safe route to high ground.";
+  tierEl.textContent = severity;
+  tierEl.style.setProperty("--c", col(severity));
+
+  const uLat = typeof alertItem.user_lat === "number" ? alertItem.user_lat : 27.90;
+  const uLon = typeof alertItem.user_lon === "number" ? alertItem.user_lon : 88.65;
+  let safeLat = uLat + 0.015, safeLon = uLon + 0.015, safeName = "Designated Safe High Ground";
+
+  if (Array.isArray(CZ_P) && CZ_P.length && typeof czHav === "function") {
+    let best = CZ_P[0], bestD = Infinity;
+    CZ_P.forEach(p => {
+      const d = czHav(uLat, uLon, p[3] + p[8], p[4] + p[9]);
+      if (d < bestD) { bestD = d; best = p; }
+    });
+    safeLat = best[3] + best[8];
+    safeLon = best[4] + best[9];
+    safeName = `${best[7]} (+${best[6]} m)`;
+  }
+
+  bodyEl.innerHTML = `
+    <div class="gis-sec">
+      <h4>Immediate Action Instructions</h4>
+      <p style="margin:0;font-size:.9rem">
+        ${esc(alertItem.instructions || "Move away from riverbanks and low-lying valleys toward elevated ground immediately. Do not attempt to cross fast-flowing water or damaged bridges.")}
+      </p>
+    </div>
+
+    <div class="gis-sec">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem">
+        <h4 style="margin:0">GPS / Cached Route to ${esc(safeName)}</h4>
+        <span class="pill" id="cam-route-badge" style="--c:#38bdf8">Computing route…</span>
+      </div>
+      <div id="cam-route-meta" class="sub" style="margin-top:.25rem"></div>
+      <div id="cam-map" class="citizen-route-map"></div>
+    </div>
+
+    <div class="gis-sec">
+      <h4>Essential GLOF Safety Tips</h4>
+      <div class="safety-tips-grid">
+        <div class="safety-tip-card"><b>1. Gain Elevation:</b> Climb laterally up valley slopes rather than running down the river channel.</div>
+        <div class="safety-tip-card"><b>2. Avoid Water Crossings:</b> Even shallow glacial runoff carries heavy debris and strong current.</div>
+        <div class="safety-tip-card"><b>3. Go-Bag &amp; Signal:</b> Carry ID, water, torch, and powerbank; use SMS/emergency SOS if data drops.</div>
+      </div>
+    </div>
+  `;
+
+  backdrop.classList.add("open");
+
+  if (citizenPopupMap) { citizenPopupMap.remove(); citizenPopupMap = null; }
+  citizenPopupMap = L.map("cam-map").setView([uLat, uLon], 12);
+  await createCachedTileLayer(citizenPopupMap);
+
+  const routeInfo = await fetchRouteWithOfflineFallback(uLat, uLon, safeLat, safeLon);
+  const badgeEl = document.getElementById("cam-route-badge");
+  const metaEl = document.getElementById("cam-route-meta");
+  if (badgeEl) {
+    badgeEl.textContent = routeInfo.mode === "ONLINE_OSRM" ? "LIVE GPS ROUTE" : "OFFLINE / CACHED FALLBACK";
+  }
+  if (metaEl) {
+    metaEl.textContent = routeInfo.distanceKm != null
+      ? `Distance: ~${routeInfo.distanceKm} km · Est. time: ~${routeInfo.durationMin} min`
+      : "Using cached shelter coordinates";
+  }
+
+  L.circleMarker([uLat, uLon], { radius: 7, color: "#fff", fillColor: "#ef4444", fillOpacity: 1 })
+    .bindTooltip("Your Location").addTo(citizenPopupMap);
+  L.circleMarker([safeLat, safeLon], { radius: 7, color: "#fff", fillColor: "#10b981", fillOpacity: 1 })
+    .bindTooltip(safeName).addTo(citizenPopupMap);
+
+  if (routeInfo.coords.length > 1) {
+    const line = L.polyline(routeInfo.coords, {
+      color: "#38bdf8",
+      weight: 4,
+      dashArray: routeInfo.mode === "ONLINE_OSRM" ? null : "6, 6"
+    }).addTo(citizenPopupMap);
+    citizenPopupMap.fitBounds(line.getBounds().pad(0.25));
+  }
+}
+
+function mountPersistentUrgentCapsule(alertItem) {
+  activeUrgentAlertState = alertItem;
+  let pill = document.getElementById("persistent-urgent-capsule");
+  if (!pill) {
+    pill = document.createElement("div");
+    pill.id = "persistent-urgent-capsule";
+    pill.style.cssText = [
+      "position:fixed", "bottom:16px", "right:18px", "z-index:9500",
+      "display:flex", "align-items:center", "gap:.6rem",
+      "padding:.55rem .85rem", "border-radius:999px",
+      "background:#0f172a", "border:1px solid rgba(239,68,68,.55)",
+      "box-shadow:0 10px 30px rgba(0,0,0,.45)", "color:#f8fafc", "font-size:.85rem"
+    ].join(";");
+    document.body.appendChild(pill);
+  }
+
+  const label = alertItem.lake_name || alertItem.title || "Monitored Lake";
+  const sev = lvl(alertItem.risk_level || alertItem.severity) || "HIGH";
+  pill.innerHTML = `
+    <span>🚨 <b>URGENT:</b> ${esc(label)} — <b>${esc(sev)}</b></span>
+    <button class="btn sm" type="button" id="puc-view-btn" style="padding:.25rem .65rem;border-radius:999px">View Alert</button>
+    <button type="button" id="puc-dismiss-btn" aria-label="Dismiss alert" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:1rem;padding:0 .2rem">✕</button>
+  `;
+
+  document.getElementById("puc-view-btn").onclick = () => openCitizenAlertPopup(activeUrgentAlertState);
+  document.getElementById("puc-dismiss-btn").onclick = () => {
+    activeUrgentAlertState = null;
+    pill.remove();
+  };
+}
+
+async function mountEvacuationOfflineMap(selectedLakeObj, userLat = 27.90, userLon = 88.65) {
+  const host = document.getElementById("evac-offline-map");
+  if (!host || typeof L === "undefined") return;
+
+  if (evacMap) { evacMap.remove(); evacMap = null; }
+  evacMap = L.map("evac-offline-map").setView([userLat, userLon], 8);
+  await createCachedTileLayer(evacMap);
+
+  const boundsPts = [[userLat, userLon]];
+  L.circleMarker([userLat, userLon], { radius: 7, color: "#fff", fillColor: "#38bdf8", fillOpacity: 1 })
+    .bindTooltip("Your Reference Point").addTo(evacMap);
+
+  if (typeof CZ_RIVERS === "object" && CZ_RIVERS) {
+    Object.values(CZ_RIVERS).forEach(([rName, bName, coords]) => {
+      const latLngs = (coords || []).map(p => [p[0], p[1]]);
+      if (latLngs.length > 1) {
+        L.polyline(latLngs, { color: "#0ea5e9", weight: 2.5, opacity: 0.75 })
+          .bindTooltip(`${rName} (${bName})`).addTo(evacMap);
+      }
+    });
+  }
+
+  if (selectedLakeObj && typeof selectedLakeObj.latitude === "number" && typeof selectedLakeObj.longitude === "number") {
+    boundsPts.push([selectedLakeObj.latitude, selectedLakeObj.longitude]);
+    L.circleMarker([selectedLakeObj.latitude, selectedLakeObj.longitude], {
+      radius: 8, color: "#fff", fillColor: "#ef4444", fillOpacity: 0.95
+    }).bindTooltip(`Lake: ${selectedLakeObj.name}`).addTo(evacMap);
+  }
+
+  if (Array.isArray(CZ_P)) {
+    CZ_P.forEach(p => {
+      const sLat = p[3] + p[8], sLon = p[4] + p[9];
+      L.circleMarker([sLat, sLon], { radius: 6, color: "#fff", fillColor: "#10b981", fillOpacity: 0.9 })
+        .bindTooltip(`Safe Zone: ${p[7]} (+${p[6]} m)`).addTo(evacMap);
+    });
+  }
+
+  if (boundsPts.length > 1) {
+    evacMap.fitBounds(L.latLngBounds(boundsPts).pad(0.3));
+  }
+}
+(function hookCitizenPortalUpgrades() {
+  // 1. Ensure #evac-offline-map exists inside Evacuation Help & mount the offline/cached map
+  function syncEvacuationOfflineMap() {
+    const evacHost = document.querySelector("#evac-view, .evac-view, [data-view='evac'], #main");
+    if (!evacHost) return;
+
+    const hasEvacHeading = /evacuation\s*help/i.test(evacHost.textContent || "");
+    if (!hasEvacHeading) return;
+
+    let mapBox = document.getElementById("evac-offline-map");
+    if (!mapBox) {
+      mapBox = document.createElement("div");
+      mapBox.id = "evac-offline-map";
+      mapBox.className = "evac-offline-map";
+      const targetSec = evacHost.querySelector(".card, .gis-sec, section") || evacHost;
+      targetSec.appendChild(mapBox);
+    }
+
+    const selectEl = evacHost.querySelector("select");
+    const chosenName = selectEl?.value || "";
+    const lakeObj = (Array.isArray(lakes) ? lakes : []).find(
+      l => String(l.name) === chosenName || String(l.id) === chosenName
+    ) || null;
+
+    const uLat = typeof lakeObj?.latitude === "number" ? lakeObj.latitude : 27.90;
+    const uLon = typeof lakeObj?.longitude === "number" ? lakeObj.longitude : 88.65;
+    mountEvacuationOfflineMap(lakeObj, uLat, uLon);
+  }
+
+  // 2. Intercept toast/banner calls that mention URGENT / Alert so they stay persistent & open the popup
+  const origAlert = window.alert;
+  window.showUrgentAlertCapsule = function (payload) {
+    mountPersistentUrgentCapsule(payload || {});
+    applyDynamicCitizenStatusCard(payload?.user_lat, payload?.user_lon);
+  };
+
+  document.addEventListener("click", e => {
+    const btn = e.target.closest("button, a");
+    if (!btn) return;
+    const label = (btn.textContent || "").trim().toLowerCase();
+
+    if (label === "view alert") {
+      e.preventDefault();
+      e.stopPropagation();
+      openCitizenAlertPopup(activeUrgentAlertState || {
+        lake_name: "Monitored Glacial Lake",
+        risk_level: "HIGH",
+        message: "Active flood alert triggered. Follow safe route & instructions below."
+      });
+    } else if (label.includes("show evacuation plan")) {
+      setTimeout(syncEvacuationOfflineMap, 120);
+    }
+  }, true);
+
+  // 3. Watch DOM updates so proximity card status, persistent urgent capsule, and Evacuation map stay synced
+  const observer = new MutationObserver(() => {
+    syncEvacuationOfflineMap();
+    applyDynamicCitizenStatusCard();
+
+    // Catch any temporary bottom urgent pill rendered by existing code and upgrade it to persistent + popup
+    const existingPills = Array.from(document.querySelectorAll("div, section, aside")).filter(el => {
+      if (el.id === "persistent-urgent-capsule" || el.closest("#citizen-alert-modal-backdrop")) return false;
+      const rect = el.getBoundingClientRect();
+      const txt = (el.textContent || "");
+      return rect.height > 0 && rect.height < 110 && /urgent/i.test(txt) && /view alert/i.test(txt);
+    });
+
+    existingPills.forEach(pill => {
+      const txt = (pill.textContent || "").trim();
+      const sevMatch = txt.match(/\b(CRITICAL|HIGH|MEDIUM|LOW)\b/i);
+      const lakeMatch = txt.match(/URGENT:\s*([^—\n]+)/i);
+      mountPersistentUrgentCapsule({
+        lake_name: lakeMatch ? lakeMatch[1].trim() : "Monitored Glacial Lake",
+        risk_level: sevMatch ? sevMatch[1].toUpperCase() : "HIGH",
+        message: txt
+      });
+      pill.style.display = "none";
+    });
+  });
+
+  observer.observe(document.body, { childList: true, subtree: true });
+  window.addEventListener("load", () => {
+    syncEvacuationOfflineMap();
+    applyDynamicCitizenStatusCard();
+  });
+  void origAlert;
+})();
 // ---------- citizen portal ----------
 const CIT = [["c0", "🏠", "Safety Home"], ["c1", "🔔", "My Alerts"], ["c2", "🧭", "Evacuation Help"], ["c3", "📸", "Report an Incident"], ["c4", "🕵️", "Fact-check Rumours"], ["c5", "📘", "Safety Guide"]];
 const SAFE = { LOW: ["✅", "You are safe", "No immediate danger. Stay informed and keep your phone charged.", ["Save emergency numbers", "Know your nearest high ground", "Subscribe to SMS alerts below"]],
