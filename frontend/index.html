@@ -4760,9 +4760,9 @@
     }
   } catch { }
 
-  function readInbox() {
+  function readArray(key) {
     try {
-      const raw = localStorage.getItem(GOV_INBOX_KEY);
+      const raw = localStorage.getItem(key);
       const parsed = raw ? JSON.parse(raw) : [];
       return Array.isArray(parsed) ? parsed : [];
     } catch {
@@ -4774,6 +4774,15 @@
     try {
       localStorage.setItem(GOV_INBOX_KEY, JSON.stringify(items.slice(0, 100)));
     } catch { }
+  }
+
+  function getSentIds() {
+    return new Set(readArray(SOS_LOG_KEY).map(x => x && x.id).filter(Boolean));
+  }
+
+  function isAlertCenterView() {
+    const mainTxt = (document.getElementById("main")?.innerText || "").toLowerCase();
+    return /alert\s*center|auto-scan|glacial\s*lake\s*01_/i.test(mainTxt);
   }
 
   function isGovernmentView() {
@@ -4812,7 +4821,7 @@
       ack: Boolean(rawPkt.ack)
     };
 
-    const inbox = readInbox();
+    const inbox = readArray(GOV_INBOX_KEY);
     const existing = inbox.find(item => item.id === pkt.id);
     if (existing) {
       existing.hops = Math.max(Number(existing.hops || 1), pkt.hops);
@@ -4827,39 +4836,9 @@
     renderSosReceiverInbox();
   }
 
-  function syncDispatchedToInbox() {
-    try {
-      const rawSent = localStorage.getItem(SOS_LOG_KEY);
-      if (!rawSent) return;
-      const sentList = JSON.parse(rawSent);
-      if (!Array.isArray(sentList) || !sentList.length) return;
-
-      const inbox = readInbox();
-      const existingIds = new Set(inbox.map(x => x.id));
-      let added = false;
-
-      sentList.slice(0, 20).forEach(pkt => {
-        if (pkt && pkt.id && !existingIds.has(pkt.id) && isSosPacket(pkt)) {
-          inbox.unshift({
-            ...pkt,
-            hops: Math.max(1, Number(pkt.hops) || 1),
-            via: "LOCAL_RELAY",
-            receivedAt: pkt.time || new Date().toLocaleTimeString(),
-            ack: false
-          });
-          existingIds.add(pkt.id);
-          added = true;
-        }
-      });
-
-      if (added) {
-        writeInbox(inbox);
-      }
-    } catch { }
-  }
-
-  // Find an SOS panel or SOS report card on the current view to latch onto
   function findSosAnchorCard() {
+    if (isAlertCenterView()) return null;
+
     const senderPanel = document.getElementById("immediate-sos-panel");
     if (senderPanel) return senderPanel;
 
@@ -4868,26 +4847,31 @@
       return pktCard.closest("section, article, .card, [class*='card'], [id*='sos']") || pktCard.parentElement;
     }
 
-    const loraEl = Array.from(document.querySelectorAll("div, section, article, pre, code")).find(el =>
-      el.id !== "sos-receiver-inbox" && /LORA_SOS\|/i.test(el.textContent || "")
-    );
-    if (loraEl) {
-      return loraEl.closest("section, article, .card, [class*='card'], [id*='sos']") || loraEl.parentElement;
-    }
-
     return null;
   }
 
-  function syncReceiverHost() {
-    const existing = document.getElementById("sos-receiver-inbox");
-    const anchorCard = findSosAnchorCard();
+  function removeAllReceiverHosts() {
+    document.querySelectorAll("#sos-receiver-inbox").forEach(el => el.remove());
+  }
 
-    if (!anchorCard) {
-      if (existing) existing.remove();
+  function syncReceiverHost() {
+    if (isAlertCenterView()) {
+      removeAllReceiverHosts();
       return null;
     }
 
-    let host = existing;
+    const anchorCard = findSosAnchorCard();
+    if (!anchorCard) {
+      removeAllReceiverHosts();
+      return null;
+    }
+
+    const allHosts = Array.from(document.querySelectorAll("#sos-receiver-inbox"));
+    let host = allHosts[0] || null;
+
+    // Remove any accidental duplicate receiver containers
+    allHosts.slice(1).forEach(extra => extra.remove());
+
     if (!host) {
       host = document.createElement("div");
       host.id = "sos-receiver-inbox";
@@ -4902,12 +4886,16 @@
   }
 
   function renderSosReceiverInbox() {
-    syncDispatchedToInbox();
     const host = syncReceiverHost();
     if (!host) return;
 
     const govMode = isGovernmentView();
-    const items = readInbox().filter(isSosPacket);
+    const sentIds = getSentIds();
+
+    // On Citizen view, exclude packets the citizen just dispatched so they don't appear duplicated below sent cards
+    const items = readArray(GOV_INBOX_KEY)
+      .filter(isSosPacket)
+      .filter(pkt => govMode || !sentIds.has(pkt.id));
 
     const safeText = v =>
       typeof esc === "function"
@@ -4945,7 +4933,7 @@
                 }
               </div>
             `).join("")
-            : `<div class="sub">No incoming SOS messages received yet.</div>`
+            : `<div class="sub">${govMode ? "No incoming SOS messages received yet." : "No external relay SOS packets."}</div>`
         }
       </div>
     `;
@@ -4962,7 +4950,7 @@
       host.querySelectorAll("[data-sos-ack-id]").forEach(btn => {
         btn.onclick = () => {
           const targetId = btn.getAttribute("data-sos-ack-id");
-          const next = readInbox().map(entry =>
+          const next = readArray(GOV_INBOX_KEY).map(entry =>
             entry.id === targetId ? { ...entry, ack: !entry.ack } : entry
           );
           writeInbox(next);
