@@ -4748,6 +4748,278 @@
         }
       }, true);
     })();
+    (function initGovAlertCenterSosInbox() {
+  const GOV_INBOX_KEY = "glof_safe_gov_rf_inbox_v1";
+  const SOS_LOG_KEY = "glof_safe_dispatched_sos_v1";
+  const BUS_NAME = "glof_safe_rf_mesh_bus";
+  const HOST_ID = "gov-alert-center-sos-inbox";
+
+  let relayChannel = null;
+  try {
+    if ("BroadcastChannel" in window) {
+      relayChannel = new BroadcastChannel(BUS_NAME);
+    }
+  } catch { }
+
+  function readArray(key) {
+    try {
+      const raw = localStorage.getItem(key);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function writeInbox(items) {
+    try {
+      localStorage.setItem(GOV_INBOX_KEY, JSON.stringify(items.slice(0, 100)));
+    } catch { }
+  }
+
+  function isStrictlyGovernmentAlertCenter() {
+    const headerTxt = (
+      document.querySelector("header, nav, .topbar, .navbar, [class*='header'], [class*='nav']")?.innerText || ""
+    ).toLowerCase();
+    const mainEl = document.getElementById("main");
+    const mainTxt = (mainEl?.innerText || "").toLowerCase();
+
+    const isGovRole = /\bgovernment\b|\bdemo officer\b/i.test(headerTxt) && !/\bdemo citizen\b/i.test(headerTxt);
+    const isAlertCenter = /alert\s*center/i.test(mainTxt) && /alert\s*history/i.test(mainTxt);
+
+    return Boolean(mainEl && isGovRole && isAlertCenter);
+  }
+
+  function isSosOnlyPacket(pkt) {
+    if (!pkt || typeof pkt !== "object") return false;
+    const frame = String(pkt.frame || "");
+    const id = String(pkt.id || "");
+    return frame.startsWith("LORA_SOS|") || id.startsWith("SOS-");
+  }
+
+  function ingestSosPacket(rawPkt, viaLabel = "RF_RELAY") {
+    if (!isSosOnlyPacket(rawPkt)) return;
+
+    const pkt = {
+      id: rawPkt.id || ("SOS-" + Date.now().toString(36).toUpperCase()),
+      time: rawPkt.time || new Date().toLocaleTimeString(),
+      receivedAt: rawPkt.receivedAt || new Date().toLocaleTimeString(),
+      severity: rawPkt.severity || "CRITICAL",
+      people: Math.max(1, Number(rawPkt.people) || 1),
+      hops: Math.max(1, Number(rawPkt.hops) || 1),
+      transport: rawPkt.transport || "RF_RELAY",
+      via: viaLabel,
+      message: String(rawPkt.message || "GLOF SOS alert").trim(),
+      frame: String(
+        rawPkt.frame ||
+        `LORA_SOS|${rawPkt.id || "SOS"}|${rawPkt.severity || "CRITICAL"}|0.00000,0.00000|PAX:${rawPkt.people || 1}|HOP:${rawPkt.hops || 1}|${String(rawPkt.message || "GLOF SOS").replace(/[|]/g, "/").slice(0, 64)}`
+      ),
+      ack: Boolean(rawPkt.ack)
+    };
+
+    const inbox = readArray(GOV_INBOX_KEY);
+    const existing = inbox.find(item => item.id === pkt.id);
+    if (existing) {
+      existing.hops = Math.max(Number(existing.hops || 1), pkt.hops);
+      existing.via = viaLabel;
+      writeInbox(inbox);
+    } else {
+      inbox.unshift(pkt);
+      writeInbox(inbox);
+    }
+
+    renderGovAlertCenterSos();
+  }
+
+  // 1) Sync same-browser Citizen dispatches into Government inbox
+  function syncLocalCitizenDispatches() {
+    try {
+      const sentList = readArray(SOS_LOG_KEY);
+      if (!sentList.length) return;
+
+      const inbox = readArray(GOV_INBOX_KEY);
+      const knownIds = new Set(inbox.map(x => x.id));
+      let changed = false;
+
+      sentList.forEach(pkt => {
+        if (pkt && pkt.id && !knownIds.has(pkt.id) && isSosOnlyPacket(pkt)) {
+          inbox.unshift({
+            ...pkt,
+            hops: Math.max(1, Number(pkt.hops) || 1),
+            via: "CITIZEN_LOCAL_RELAY",
+            receivedAt: pkt.time || new Date().toLocaleTimeString(),
+            ack: false
+          });
+          knownIds.add(pkt.id);
+          changed = true;
+        }
+      });
+
+      if (changed) writeInbox(inbox);
+    } catch { }
+  }
+
+  // 2) Sync cross-device / cross-browser SOS packets from backend /incidents (SOS frames only)
+  let lastApiPull = 0;
+  async function syncRemoteApiSos() {
+    if (!navigator.onLine || typeof api !== "function") return;
+    if (Date.now() - lastApiPull < 4000) return;
+    lastApiPull = Date.now();
+
+    try {
+      const rows = await api("/incidents");
+      if (!Array.isArray(rows)) return;
+
+      const inbox = readArray(GOV_INBOX_KEY);
+      const knownIds = new Set(inbox.map(x => x.id));
+      let changed = false;
+
+      rows.forEach(row => {
+        const rawMsg = String(row?.message || "");
+        const frameMatch = rawMsg.match(/LORA_SOS\|[^\]]+/);
+        if (!frameMatch) return;
+
+        const frame = frameMatch[0];
+        const parts = frame.split("|");
+        const id = parts[1] || ("SOS-API-" + String(row.id || Date.now()));
+        if (knownIds.has(id)) return;
+
+        const paxPart = (parts[4] || "").replace(/^PAX:/i, "");
+        const hopPart = (parts[5] || "").replace(/^HOP:/i, "");
+        const cleanMsg = parts.slice(6).join("|") || rawMsg.replace(/^\[[^\]]+\]\s*/, "");
+
+        inbox.unshift({
+          id,
+          time: row.created_at ? new Date(row.created_at).toLocaleTimeString() : new Date().toLocaleTimeString(),
+          receivedAt: new Date().toLocaleTimeString(),
+          severity: parts[2] || row.severity || "CRITICAL",
+          people: Math.max(1, Number(paxPart) || 1),
+          hops: Math.max(1, Number(hopPart) || 1),
+          transport: "LIVE_API_RELAY",
+          via: "API_SOS_BRIDGE",
+          message: cleanMsg.trim(),
+          frame,
+          ack: false
+        });
+        knownIds.add(id);
+        changed = true;
+      });
+
+      if (changed) writeInbox(inbox);
+    } catch { }
+  }
+
+  function removeHost() {
+    document.querySelectorAll(`#${HOST_ID}`).forEach(el => el.remove());
+  }
+
+  function ensureHost() {
+    if (!isStrictlyGovernmentAlertCenter()) {
+      removeHost();
+      return null;
+    }
+
+    const mainEl = document.getElementById("main");
+    const existingAll = Array.from(document.querySelectorAll(`#${HOST_ID}`));
+    let host = existingAll[0] || null;
+    existingAll.slice(1).forEach(el => el.remove());
+
+    if (!host) {
+      host = document.createElement("section");
+      host.id = HOST_ID;
+      host.className = "sos-box";
+      host.style.marginTop = "1rem";
+      mainEl.appendChild(host);
+    } else if (host.parentElement !== mainEl) {
+      mainEl.appendChild(host);
+    }
+
+    return host;
+  }
+
+  async function renderGovAlertCenterSos() {
+    if (!isStrictlyGovernmentAlertCenter()) {
+      removeHost();
+      return;
+    }
+
+    syncLocalCitizenDispatches();
+    await syncRemoteApiSos();
+
+    const host = ensureHost();
+    if (!host) return;
+
+    const items = readArray(GOV_INBOX_KEY).filter(isSosOnlyPacket);
+
+    const safeText = v =>
+      typeof esc === "function"
+        ? esc(v)
+        : String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+    const sevColor = s => (typeof col === "function" ? col(s) : "#f97316");
+
+    host.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap">
+        <div>
+          <h3 style="margin:0">🚨 Incoming SOS Messages (Government Only)</h3>
+          <div class="sub">Dedicated SOS packet inbox on Alert Center — separate from general alerts and incident reports.</div>
+        </div>
+        <span class="pill" style="--c:#38bdf8">${items.length} SOS</span>
+      </div>
+      <div style="margin-top:.7rem;display:grid;gap:.55rem">
+        ${
+          items.length
+            ? items.map(pkt => `
+              <div class="sos-pkt-card">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap">
+                  <b>${safeText(pkt.id)} · <span style="color:${safeText(sevColor(pkt.severity))}">${safeText(pkt.severity)}</span> · ${safeText(pkt.receivedAt)}</b>
+                  <span class="pill" style="--c:${pkt.ack ? "#38bdf8" : "#22c55e"}">${pkt.ack ? "ACKNOWLEDGED" : safeText(pkt.via || "SOS_INBOX")}</span>
+                </div>
+                <div style="margin-top:.25rem">${safeText(pkt.message)}</div>
+                <div class="sub" style="margin-top:.2rem">People: ${safeText(pkt.people)} · Hops: ${safeText(pkt.hops)} · Channel: ${safeText(pkt.transport)}</div>
+                <div class="sos-pkt-mono">${safeText(pkt.frame)}</div>
+                <div style="margin-top:.45rem">
+                  <button class="btn ghost sm" type="button" data-gov-ack-sos="${safeText(pkt.id)}">
+                    ${pkt.ack ? "✓ SOS Acknowledged" : "Acknowledge SOS"}
+                  </button>
+                </div>
+              </div>
+            `).join("")
+            : `<div class="sub">No incoming SOS messages yet.</div>`
+        }
+      </div>
+    `;
+
+    host.querySelectorAll("[data-gov-ack-sos]").forEach(btn => {
+      btn.onclick = () => {
+        const targetId = btn.getAttribute("data-gov-ack-sos");
+        const next = readArray(GOV_INBOX_KEY).map(item =>
+          item.id === targetId ? { ...item, ack: !item.ack } : item
+        );
+        writeInbox(next);
+        renderGovAlertCenterSos();
+      };
+    });
+  }
+
+  if (relayChannel) {
+    relayChannel.onmessage = event => {
+      const pkt = event?.data?.packet;
+      if (!pkt) return;
+      ingestSosPacket({ ...pkt, hops: (Number(pkt.hops) || 1) + 1 }, "BROADCAST_RELAY");
+    };
+  }
+
+  window.addEventListener("storage", event => {
+    if (event.key === GOV_INBOX_KEY || event.key === SOS_LOG_KEY) {
+      renderGovAlertCenterSos();
+    }
+  });
+
+  setInterval(renderGovAlertCenterSos, 1200);
+  window.addEventListener("load", () => setTimeout(renderGovAlertCenterSos, 200));
+  document.addEventListener("click", () => setTimeout(renderGovAlertCenterSos, 200), true);
+})();
     (function initDedicatedSosReceiver() {
   const GOV_INBOX_KEY = "glof_safe_gov_rf_inbox_v1";
   const SOS_LOG_KEY = "glof_safe_dispatched_sos_v1";
