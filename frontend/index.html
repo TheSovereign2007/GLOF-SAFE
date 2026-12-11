@@ -2011,181 +2011,153 @@ function mountPersistentUrgentCapsule(alertItem) {
   };
 }
 
-async function mountEvacuationOfflineMap(selectedLakeObj, userLat = 27.90, userLon = 88.65) {
+async function mountEvacuationOfflineMap(selectedLakeObj, fallbackLat = 27.90, fallbackLon = 88.65) {
   const host = document.getElementById("evac-offline-map");
   if (!host || typeof L === "undefined") return;
 
+  const mainText = document.getElementById("main")?.innerText || "";
+  const selectEl = document.querySelector("#main select");
+  const selectedLabel = (selectEl?.selectedOptions?.[0]?.textContent || selectEl?.value || selectedLakeObj?.name || "").trim();
+
+  // 1. Resolve lake coordinates from lake object, global lakes/CZ_SEEDS, or text
+  let lakeLat = typeof selectedLakeObj?.latitude === "number" ? Number(selectedLakeObj.latitude) : null;
+  let lakeLon = typeof selectedLakeObj?.longitude === "number" ? Number(selectedLakeObj.longitude) : null;
+  let lakeTitle = selectedLakeObj?.name || selectedLabel || "Selected Glacial Lake";
+
+  if ((lakeLat == null || lakeLon == null) && selectedLabel) {
+    const allLakes = [
+      ...(Array.isArray(lakes) ? lakes : []),
+      ...(Array.isArray(CZ_SEEDS) ? CZ_SEEDS.map((s, i) => ({ id: s.id || i + 1, name: s.n, latitude: s.lat, longitude: s.lon })) : [])
+    ];
+    const hit = allLakes.find(l =>
+      String(l.name || "").trim().toLowerCase() === selectedLabel.toLowerCase() ||
+      String(l.name || "").toLowerCase().includes(selectedLabel.toLowerCase())
+    );
+    if (hit && typeof hit.latitude === "number" && typeof hit.longitude === "number") {
+      lakeLat = Number(hit.latitude);
+      lakeLon = Number(hit.longitude);
+      lakeTitle = hit.name || lakeTitle;
+    }
+  }
+
+  const coordsMatch = mainText.match(/Coords:\s*([-\d.]+)\s*,\s*([-\d.]+)/i);
+  if ((lakeLat == null || lakeLon == null) && coordsMatch) {
+    const cLat = parseFloat(coordsMatch[1]);
+    const cLon = parseFloat(coordsMatch[2]);
+    if (!Number.isNaN(cLat) && !Number.isNaN(cLon)) {
+      lakeLat = cLat;
+      lakeLon = cLon;
+    }
+  }
+
+  const startLat = lakeLat ?? fallbackLat;
+  const startLon = lakeLon ?? fallbackLon;
+
+  // 2. Resolve destination shelter/safe zone from rendered plan first, then nearest camp
+  let destLat = null, destLon = null, destName = "Nearest Safe Shelter";
+  const safeLatMatch = mainText.match(/Safe Zone Latitude\s*([-\d.]+)/i);
+  const safeLonMatch = mainText.match(/Safe Zone Longitude\s*([-\d.]+)/i);
+  const safeNameMatch = mainText.match(/Safe Zone\s+([^\n]+)/i);
+
+  if (safeLatMatch && safeLonMatch) {
+    const sLat = parseFloat(safeLatMatch[1]);
+    const sLon = parseFloat(safeLonMatch[1]);
+    if (!Number.isNaN(sLat) && !Number.isNaN(sLon)) {
+      destLat = sLat;
+      destLon = sLon;
+      destName = safeNameMatch ? safeNameMatch[1].trim() : "Plan Safe Zone";
+    }
+  }
+
+  if ((destLat == null || destLon == null) && Array.isArray(CZ_P) && CZ_P.length) {
+    let bestP = CZ_P[0], bestD = Infinity;
+    CZ_P.forEach(p => {
+      const pLat = Number(p[3]) + Number(p[8] || 0);
+      const pLon = Number(p[4]) + Number(p[9] || 0);
+      const d = typeof czHav === "function"
+        ? czHav(startLat, startLon, pLat, pLon)
+        : Math.hypot(pLat - startLat, pLon - startLon);
+      if (d < bestD) { bestD = d; bestP = p; }
+    });
+    destLat = Number(bestP[3]) + Number(bestP[8] || 0);
+    destLon = Number(bestP[4]) + Number(bestP[9] || 0);
+    destName = `${bestP[7] || "Safe High Ground"} (+${bestP[6] ?? 80} m)`;
+  }
+
+  if (destLat == null || destLon == null) {
+    destLat = startLat + 0.018;
+    destLon = startLon + 0.018;
+  }
+
   if (evacMap) { evacMap.remove(); evacMap = null; }
-  evacMap = L.map("evac-offline-map").setView([userLat, userLon], 9);
+  evacMap = L.map("evac-offline-map").setView([startLat, startLon], 12);
   await createCachedTileLayer(evacMap);
 
-  const boundsPts = [[userLat, userLon]];
-
-  // Build shelter pool: existing CZ_P entries + corridor & lake high-ground staging camps
-  const shelters = [];
-  if (Array.isArray(CZ_P)) {
-    CZ_P.forEach(p => {
-      shelters.push({
-        name: p[7] || "Safe High Ground",
-        basin: p[2] || "Himalayan Basin",
-        gainM: p[6] ?? 80,
-        lat: Number(p[3]) + Number(p[8] || 0),
-        lon: Number(p[4]) + Number(p[9] || 0),
-        verified: true
-      });
-    });
-  }
-
-  // Add staging camps along river corridors & monitored lakes so every region has nearby options
   if (typeof CZ_RIVERS === "object" && CZ_RIVERS) {
-    Object.values(CZ_RIVERS).forEach(([rName, bName, coords], rIdx) => {
-      if (!Array.isArray(coords)) return;
-      coords.forEach((pt, idx) => {
-        if (idx % 2 === 1) {
-          shelters.push({
-            name: `${rName} Ridge Camp #${idx}`,
-            basin: bName || "Corridor",
-            gainM: Math.max(60, Number(pt[2] || 120)),
-            lat: Number(pt[0]) + 0.012 * ((rIdx % 2 === 0) ? 1 : -1),
-            lon: Number(pt[1]) + 0.012,
-            verified: false
-          });
-        }
-      });
-    });
-  }
-
-  (Array.isArray(lakes) ? lakes : []).forEach((lk, i) => {
-    if (typeof lk.latitude === "number" && typeof lk.longitude === "number") {
-      shelters.push({
-        name: `${lk.name || `Lake #${i + 1}`} High-Ground Shelter`,
-        basin: lk.basin || "Glacial Basin",
-        gainM: 95,
-        lat: lk.latitude + 0.018,
-        lon: lk.longitude - 0.015,
-        verified: false
-      });
-    }
-  });
-
-  // Also check if the page's Safe Route card lists explicit Safe Zone Lat/Lon
-  let explicitSafe = null;
-  const pageText = document.getElementById("main")?.textContent || "";
-  const latMatch = pageText.match(/Safe Zone Latitude\s*([-\d.]+)/i);
-  const lonMatch = pageText.match(/Safe Zone Longitude\s*([-\d.]+)/i);
-  const nameMatch = pageText.match(/Safe Zone\s+([^\n]+)/i);
-  if (latMatch && lonMatch) {
-    const eLat = parseFloat(latMatch[1]);
-    const eLon = parseFloat(lonMatch[1]);
-    if (!Number.isNaN(eLat) && !Number.isNaN(eLon)) {
-      explicitSafe = {
-        name: nameMatch ? nameMatch[1].trim() : "Designated Safe Zone",
-        basin: "Evacuation Plan",
-        gainM: 85,
-        lat: eLat,
-        lon: eLon,
-        verified: true
-      };
-    }
-  }
-
-  // Pick nearest shelter to selected lake / user point
-  let nearestShelter = explicitSafe;
-  if (!nearestShelter && shelters.length) {
-    let bestD = Infinity;
-    shelters.forEach(s => {
-      const d = typeof czHav === "function"
-        ? czHav(userLat, userLon, s.lat, s.lon)
-        : Math.hypot(s.lat - userLat, s.lon - userLon) * 111;
-      if (d < bestD) { bestD = d; nearestShelter = s; }
-    });
-  }
-
-  if (typeof CZ_RIVERS === "object" && CZ_RIVERS) {
-    Object.values(CZ_RIVERS).forEach(([rName, bName, coords]) => {
-      const latLngs = (coords || []).map(p => [p[0], p[1]]);
+    Object.values(CZ_RIVERS).forEach(([rName, bName, pts]) => {
+      const latLngs = (pts || []).map(p => [p[0], p[1]]);
       if (latLngs.length > 1) {
-        L.polyline(latLngs, { color: "#0ea5e9", weight: 2.2, opacity: 0.65 })
+        L.polyline(latLngs, { color: "#0ea5e9", weight: 2, opacity: 0.55 })
           .bindTooltip(`${rName} (${bName})`).addTo(evacMap);
       }
     });
   }
 
-  if (selectedLakeObj && typeof selectedLakeObj.latitude === "number" && typeof selectedLakeObj.longitude === "number") {
-    boundsPts.push([selectedLakeObj.latitude, selectedLakeObj.longitude]);
-    L.circleMarker([selectedLakeObj.latitude, selectedLakeObj.longitude], {
-      radius: 8, color: "#fff", fillColor: "#ef4444", fillOpacity: 0.95
-    }).bindTooltip(`Lake: ${selectedLakeObj.name}`).addTo(evacMap);
-  }
+  L.circleMarker([startLat, startLon], {
+    radius: 8, color: "#fff", weight: 2, fillColor: "#ef4444", fillOpacity: 0.95
+  }).bindTooltip(`Lake / Origin: ${lakeTitle}`).addTo(evacMap);
 
-  L.circleMarker([userLat, userLon], {
-    radius: 7, color: "#fff", fillColor: "#38bdf8", fillOpacity: 1
-  }).bindTooltip("Evacuation Start / Reference").addTo(evacMap);
+  L.circleMarker([destLat, destLon], {
+    radius: 8, color: "#fff", weight: 2, fillColor: "#22c55e", fillOpacity: 0.95
+  }).bindTooltip(`Shelter: ${destName}`).addTo(evacMap);
 
-  shelters.slice(0, 60).forEach(s => {
-    const isTarget = nearestShelter && Math.abs(s.lat - nearestShelter.lat) < 1e-5 && Math.abs(s.lon - nearestShelter.lon) < 1e-5;
-    L.circleMarker([s.lat, s.lon], {
-      radius: isTarget ? 8 : 5.5,
-      color: "#fff",
-      weight: isTarget ? 2 : 1.2,
-      fillColor: isTarget ? "#22c55e" : "#10b981",
-      fillOpacity: isTarget ? 1 : 0.8
-    }).bindTooltip(`${isTarget ? "★ Nearest Camp: " : "Camp/Shelter: "}${s.name} (+${s.gainM} m)`).addTo(evacMap);
-  });
-
-  if (nearestShelter) {
-    boundsPts.push([nearestShelter.lat, nearestShelter.lon]);
-    const route = await fetchRouteWithOfflineFallback(userLat, userLon, nearestShelter.lat, nearestShelter.lon);
-    if (route.coords.length > 1) {
-      L.polyline(route.coords, {
-        color: "#22c55e",
-        weight: 4,
-        opacity: 0.95,
-        dashArray: route.mode === "ONLINE_OSRM" ? null : "7, 6"
-      }).bindTooltip(
-        `Route to ${nearestShelter.name}${route.distanceKm != null ? ` · ${route.distanceKm} km (~${route.durationMin} min)` : ""}`
-      ).addTo(evacMap);
-    }
-  }
-
-  if (boundsPts.length > 1) {
-    evacMap.fitBounds(L.latLngBounds(boundsPts).pad(0.25));
+  const routeInfo = await fetchRouteWithOfflineFallback(startLat, startLon, destLat, destLon);
+  if (routeInfo.coords.length > 1) {
+    const routeLine = L.polyline(routeInfo.coords, {
+      color: "#22c55e",
+      weight: 4,
+      opacity: 0.95,
+      dashArray: routeInfo.mode === "ONLINE_OSRM" ? null : "7, 6"
+    }).bindTooltip(
+      `Route to ${destName}${routeInfo.distanceKm != null ? ` · ${routeInfo.distanceKm} km (~${routeInfo.durationMin} min)` : ""}`
+    ).addTo(evacMap);
+    evacMap.fitBounds(routeLine.getBounds().pad(0.25));
+  } else {
+    evacMap.fitBounds(L.latLngBounds([[startLat, startLon], [destLat, destLon]]).pad(0.3));
   }
 }
 (function hookCitizenPortalUpgrades() {
   function syncEvacuationOfflineMap() {
-    try {
-      const mainEl = document.getElementById("main");
-      if (!mainEl) return;
+  try {
+    const mainEl = document.getElementById("main");
+    if (!mainEl) return;
 
-      const text = mainEl.textContent || "";
-      if (!/evacuation\s*help|your nearest lake|safe route & shelters/i.test(text)) return;
+    const text = mainEl.textContent || "";
+    if (!/evacuation\s*help|your nearest lake|safe route & shelters/i.test(text)) return;
 
-      let mapBox = document.getElementById("evac-offline-map");
-      if (!mapBox) {
-        mapBox = document.createElement("div");
-        mapBox.id = "evac-offline-map";
-        mapBox.className = "evac-offline-map";
-        const firstCard = mainEl.querySelector(".card, section") || mainEl;
-        firstCard.insertAdjacentElement("afterend", mapBox);
-      }
-
-      if (!mapBox.offsetParent) return;
-
-      const selectEl = mainEl.querySelector("select");
-      const chosenVal = (selectEl?.value || "").trim();
-      const lakeList = Array.isArray(lakes) ? lakes : [];
-      const lakeObj = lakeList.find(
-        l => String(l.name || "").trim() === chosenVal || String(l.id || "") === chosenVal
-      ) || null;
-
-      const uLat = typeof lakeObj?.latitude === "number" ? lakeObj.latitude : 27.90;
-      const uLon = typeof lakeObj?.longitude === "number" ? lakeObj.longitude : 88.65;
-      mountEvacuationOfflineMap(lakeObj, uLat, uLon);
-    } catch (err) {
-      console.error("Evac map sync skipped:", err);
+    let mapBox = document.getElementById("evac-offline-map");
+    if (!mapBox) {
+      mapBox = document.createElement("div");
+      mapBox.id = "evac-offline-map";
+      mapBox.className = "evac-offline-map";
+      const firstCard = mainEl.querySelector(".card, section") || mainEl;
+      firstCard.insertAdjacentElement("afterend", mapBox);
     }
+
+    if (!mapBox.offsetParent) return;
+
+    const selectEl = mainEl.querySelector("select");
+    const chosenVal = (selectEl?.selectedOptions?.[0]?.textContent || selectEl?.value || "").trim();
+    const lakeList = Array.isArray(lakes) ? lakes : [];
+    const lakeObj = lakeList.find(
+      l => String(l.name || "").trim().toLowerCase() === chosenVal.toLowerCase() || String(l.id || "") === chosenVal
+    ) || null;
+
+    mountEvacuationOfflineMap(lakeObj, 27.90, 88.65);
+  } catch (err) {
+    console.error("Evac map sync skipped:", err);
   }
+}
 
   window.showUrgentAlertCapsule = function (payload) {
     try {
@@ -2504,6 +2476,11 @@ async function mountEvacuationOfflineMap(selectedLakeObj, userLat = 27.90, userL
 
   window.addEventListener("load", () => setTimeout(mountImmediateSosUi, 200));
   document.addEventListener("click", () => setTimeout(mountImmediateSosUi, 180), true);
+  document.addEventListener("change", e => {
+    if (e.target && e.target.closest("#main") && e.target.tagName === "SELECT") {
+      setTimeout(syncEvacuationOfflineMap, 120);
+    }
+  }, true);
 })();
 // ---------- citizen portal ----------
 const CIT = [["c0", "🏠", "Safety Home"], ["c1", "🔔", "My Alerts"], ["c2", "🧭", "Evacuation Help"], ["c3", "📸", "Report an Incident"], ["c4", "🕵️", "Fact-check Rumours"], ["c5", "📘", "Safety Guide"]];
