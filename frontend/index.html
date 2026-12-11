@@ -2003,39 +2003,47 @@ async function mountEvacuationOfflineMap(selectedLakeObj, userLat = 27.90, userL
   }
 }
 (function hookCitizenPortalUpgrades() {
-  // 1. Ensure #evac-offline-map exists inside Evacuation Help & mount the offline/cached map
   function syncEvacuationOfflineMap() {
-    const evacHost = document.querySelector("#evac-view, .evac-view, [data-view='evac'], #main");
-    if (!evacHost) return;
+    try {
+      const mainEl = document.getElementById("main");
+      if (!mainEl) return;
 
-    const hasEvacHeading = /evacuation\s*help/i.test(evacHost.textContent || "");
-    if (!hasEvacHeading) return;
+      const text = mainEl.textContent || "";
+      if (!/evacuation\s*help|your nearest lake|safe route & shelters/i.test(text)) return;
 
-    let mapBox = document.getElementById("evac-offline-map");
-    if (!mapBox) {
-      mapBox = document.createElement("div");
-      mapBox.id = "evac-offline-map";
-      mapBox.className = "evac-offline-map";
-      const targetSec = evacHost.querySelector(".card, .gis-sec, section") || evacHost;
-      targetSec.appendChild(mapBox);
+      let mapBox = document.getElementById("evac-offline-map");
+      if (!mapBox) {
+        mapBox = document.createElement("div");
+        mapBox.id = "evac-offline-map";
+        mapBox.className = "evac-offline-map";
+        const firstCard = mainEl.querySelector(".card, section") || mainEl;
+        firstCard.insertAdjacentElement("afterend", mapBox);
+      }
+
+      if (!mapBox.offsetParent) return;
+
+      const selectEl = mainEl.querySelector("select");
+      const chosenVal = (selectEl?.value || "").trim();
+      const lakeList = Array.isArray(lakes) ? lakes : [];
+      const lakeObj = lakeList.find(
+        l => String(l.name || "").trim() === chosenVal || String(l.id || "") === chosenVal
+      ) || null;
+
+      const uLat = typeof lakeObj?.latitude === "number" ? lakeObj.latitude : 27.90;
+      const uLon = typeof lakeObj?.longitude === "number" ? lakeObj.longitude : 88.65;
+      mountEvacuationOfflineMap(lakeObj, uLat, uLon);
+    } catch (err) {
+      console.error("Evac map sync skipped:", err);
     }
-
-    const selectEl = evacHost.querySelector("select");
-    const chosenName = selectEl?.value || "";
-    const lakeObj = (Array.isArray(lakes) ? lakes : []).find(
-      l => String(l.name) === chosenName || String(l.id) === chosenName
-    ) || null;
-
-    const uLat = typeof lakeObj?.latitude === "number" ? lakeObj.latitude : 27.90;
-    const uLon = typeof lakeObj?.longitude === "number" ? lakeObj.longitude : 88.65;
-    mountEvacuationOfflineMap(lakeObj, uLat, uLon);
   }
 
-  // 2. Intercept toast/banner calls that mention URGENT / Alert so they stay persistent & open the popup
-  const origAlert = window.alert;
   window.showUrgentAlertCapsule = function (payload) {
-    mountPersistentUrgentCapsule(payload || {});
-    applyDynamicCitizenStatusCard(payload?.user_lat, payload?.user_lon);
+    try {
+      mountPersistentUrgentCapsule(payload || {});
+      applyDynamicCitizenStatusCard(payload?.user_lat, payload?.user_lon);
+    } catch (err) {
+      console.error("Urgent capsule error:", err);
+    }
   };
 
   document.addEventListener("click", e => {
@@ -2051,43 +2059,26 @@ async function mountEvacuationOfflineMap(selectedLakeObj, userLat = 27.90, userL
         risk_level: "HIGH",
         message: "Active flood alert triggered. Follow safe route & instructions below."
       });
-    } else if (label.includes("show evacuation plan")) {
-      setTimeout(syncEvacuationOfflineMap, 120);
+      return;
+    }
+
+    if (label.includes("evacuation help") || label.includes("show evacuation plan")) {
+      setTimeout(syncEvacuationOfflineMap, 150);
+    }
+
+    if (label.includes("safety home") || label.includes("my alerts")) {
+      setTimeout(() => {
+        try { applyDynamicCitizenStatusCard(); } catch { }
+      }, 150);
     }
   }, true);
 
-  // 3. Watch DOM updates so proximity card status, persistent urgent capsule, and Evacuation map stay synced
-  const observer = new MutationObserver(() => {
-    syncEvacuationOfflineMap();
-    applyDynamicCitizenStatusCard();
-
-    // Catch any temporary bottom urgent pill rendered by existing code and upgrade it to persistent + popup
-    const existingPills = Array.from(document.querySelectorAll("div, section, aside")).filter(el => {
-      if (el.id === "persistent-urgent-capsule" || el.closest("#citizen-alert-modal-backdrop")) return false;
-      const rect = el.getBoundingClientRect();
-      const txt = (el.textContent || "");
-      return rect.height > 0 && rect.height < 110 && /urgent/i.test(txt) && /view alert/i.test(txt);
-    });
-
-    existingPills.forEach(pill => {
-      const txt = (pill.textContent || "").trim();
-      const sevMatch = txt.match(/\b(CRITICAL|HIGH|MEDIUM|LOW)\b/i);
-      const lakeMatch = txt.match(/URGENT:\s*([^—\n]+)/i);
-      mountPersistentUrgentCapsule({
-        lake_name: lakeMatch ? lakeMatch[1].trim() : "Monitored Glacial Lake",
-        risk_level: sevMatch ? sevMatch[1].toUpperCase() : "HIGH",
-        message: txt
-      });
-      pill.style.display = "none";
-    });
-  });
-
-  observer.observe(document.body, { childList: true, subtree: true });
   window.addEventListener("load", () => {
-    syncEvacuationOfflineMap();
-    applyDynamicCitizenStatusCard();
+    setTimeout(() => {
+      syncEvacuationOfflineMap();
+      try { applyDynamicCitizenStatusCard(); } catch { }
+    }, 200);
   });
-  void origAlert;
 })();
 // ---------- citizen portal ----------
 const CIT = [["c0", "🏠", "Safety Home"], ["c1", "🔔", "My Alerts"], ["c2", "🧭", "Evacuation Help"], ["c3", "📸", "Report an Incident"], ["c4", "🕵️", "Fact-check Rumours"], ["c5", "📘", "Safety Guide"]];
