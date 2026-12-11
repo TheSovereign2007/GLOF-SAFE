@@ -4310,188 +4310,188 @@
       });
     })();
     (function initImmediateOfflineSosDispatcher() {
-      const SOS_LOG_KEY = "glof_safe_dispatched_sos_v1";
-      const GOV_INBOX_KEY = "glof_safe_gov_rf_inbox_v1";
-      const BUS_NAME = "glof_safe_rf_mesh_bus";
-      let serialPort = null;
-      let relayChannel = null;
+  const SOS_LOG_KEY = "glof_safe_dispatched_sos_v1";
+  const GOV_INBOX_KEY = "glof_safe_gov_rf_inbox_v1";
+  const BUS_NAME = "glof_safe_rf_mesh_bus";
+  let serialPort = null;
+  let relayChannel = null;
 
-      try {
-        if ("BroadcastChannel" in window) {
-          relayChannel = new BroadcastChannel(BUS_NAME);
-        }
-      } catch { }
+  try {
+    if ("BroadcastChannel" in window) {
+      relayChannel = new BroadcastChannel(BUS_NAME);
+    }
+  } catch { }
 
-      function readJsonArray(key) {
-        try {
-          const raw = localStorage.getItem(key);
-          const arr = raw ? JSON.parse(raw) : [];
-          return Array.isArray(arr) ? arr : [];
-        } catch {
-          return [];
-        }
+  function readJsonArray(key) {
+    try {
+      const raw = localStorage.getItem(key);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function writeJsonArray(key, items) {
+    try {
+      localStorage.setItem(key, JSON.stringify(items.slice(0, 80)));
+    } catch { }
+  }
+
+  function loadLog() {
+    return readJsonArray(SOS_LOG_KEY);
+  }
+
+  function saveLog(items) {
+    writeJsonArray(SOS_LOG_KEY, items);
+  }
+
+  function loadGovInbox() {
+    return readJsonArray(GOV_INBOX_KEY);
+  }
+
+  function saveGovInbox(items) {
+    writeJsonArray(GOV_INBOX_KEY, items);
+  }
+
+  function recordInGovInbox(pkt, viaTag = "RF_MESH_RELAY") {
+    if (!pkt || !pkt.id) return;
+    const inbox = loadGovInbox();
+    const existing = inbox.find(x => x.id === pkt.id);
+    if (existing) {
+      existing.hops = Math.max(Number(existing.hops || 1), Number(pkt.hops || 1));
+      existing.via = viaTag;
+      existing.receivedAt = new Date().toLocaleTimeString();
+      saveGovInbox(inbox);
+      renderGovSosInbox();
+      return;
+    }
+
+    inbox.unshift({
+      ...pkt,
+      hops: Number(pkt.hops || 1),
+      via: viaTag,
+      receivedAt: new Date().toLocaleTimeString(),
+      ack: false
+    });
+    saveGovInbox(inbox);
+    renderGovSosInbox();
+  }
+
+  function buildLoRaPacket(pkt) {
+    const lat = typeof pkt.lat === "number" ? pkt.lat.toFixed(5) : "0.00000";
+    const lon = typeof pkt.lon === "number" ? pkt.lon.toFixed(5) : "0.00000";
+    const msg = String(pkt.message || "GLOF EMERGENCY").replace(/[|]/g, "/").slice(0, 64);
+    return `LORA_SOS|${pkt.id}|${pkt.severity}|${lat},${lon}|PAX:${pkt.people}|HOP:${pkt.hops}|${msg}`;
+  }
+
+  async function trySendViaSerialLoRa(frame) {
+    if (!("serial" in navigator)) return false;
+    try {
+      if (!serialPort) {
+        const ports = await navigator.serial.getPorts();
+        serialPort = ports[0] || null;
       }
+      if (!serialPort) return false;
+      if (!serialPort.writable) await serialPort.open({ baudRate: 9600 });
+      const writer = serialPort.writable.getWriter();
+      await writer.write(new TextEncoder().encode(frame + "\n"));
+      writer.releaseLock();
+      return true;
+    } catch {
+      return false;
+    }
+  }
 
-      function writeJsonArray(key, items) {
-        try {
-          localStorage.setItem(key, JSON.stringify(items.slice(0, 80)));
-        } catch { }
+  function trySendViaLocalRelay(pkt) {
+    try {
+      if (relayChannel) {
+        relayChannel.postMessage({ type: "GLOF_RF_RELAY_PKT", packet: pkt });
       }
+    } catch { }
+    // Always mirror into shared relay inbox so same-browser Government tab receives it even without BroadcastChannel
+    recordInGovInbox({ ...pkt, hops: (pkt.hops || 1) + 1 }, "LOCAL_RF_RELAY");
+    return true;
+  }
 
-      function loadLog() {
-        return readJsonArray(SOS_LOG_KEY);
+  function triggerSmsDispatch(frame) {
+    const body = encodeURIComponent(frame);
+    window.location.href = `sms:?body=${body}`;
+    return true;
+  }
+
+  async function trySendOnlineApi(pkt) {
+    if (!navigator.onLine || typeof api !== "function") return false;
+    try {
+      await api("/incidents", {
+        method: "POST",
+        body: JSON.stringify({
+          message: `[${pkt.transport} · ${pkt.frame}] ${pkt.message}`,
+          latitude: pkt.lat,
+          longitude: pkt.lon,
+          severity: pkt.severity,
+          source: "IMMEDIATE_SOS_DISPATCH"
+        })
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async function dispatchSosImmediately({ message, severity = "CRITICAL", people = 1, transport = "AUTO_RF_RELAY", lat = null, lon = null }) {
+    const pkt = {
+      id: "SOS-" + Date.now().toString(36).toUpperCase(),
+      time: new Date().toLocaleTimeString(),
+      severity: (typeof lvl === "function" ? lvl(severity) : severity) || "CRITICAL",
+      people: Math.max(1, Number(people) || 1),
+      lat: typeof lat === "number" ? lat : null,
+      lon: typeof lon === "number" ? lon : null,
+      message: (message || "GLOF flood SOS — immediate assistance needed").trim(),
+      transport,
+      hops: 1,
+      status: "DISPATCHING"
+    };
+    pkt.frame = buildLoRaPacket(pkt);
+
+    if (transport === "SMS_OUTBOUND") {
+      triggerSmsDispatch(pkt.frame);
+      trySendViaLocalRelay(pkt);
+      pkt.status = "SENT_VIA_SMS_INTENT";
+    } else if (transport === "SERIAL_LORA") {
+      const serialOk = await trySendViaSerialLoRa(pkt.frame);
+      trySendViaLocalRelay(pkt);
+      pkt.status = serialOk ? "TRANSMITTED_LORA_RF" : "DISPATCHED_LOCAL_RELAY";
+    } else {
+      const onlineOk = await trySendOnlineApi(pkt);
+      const serialOk = await trySendViaSerialLoRa(pkt.frame);
+      trySendViaLocalRelay(pkt);
+
+      if (onlineOk) {
+        pkt.status = "SENT_LIVE";
+      } else if (serialOk) {
+        pkt.status = "TRANSMITTED_LORA_RF";
+      } else {
+        pkt.status = "DISPATCHED_LOCAL_RELAY";
       }
+    }
 
-      function saveLog(items) {
-        writeJsonArray(SOS_LOG_KEY, items);
-      }
+    const items = loadLog();
+    items.unshift(pkt);
+    saveLog(items);
+    renderDispatchedList();
+  }
 
-      function loadGovInbox() {
-        return readJsonArray(GOV_INBOX_KEY);
-      }
+  function renderDispatchedList() {
+    const box = document.getElementById("sos-dispatched-list");
+    if (!box) return;
+    const items = loadLog();
+    if (!items.length) {
+      box.innerHTML = `<div class="sub">No SOS reports dispatched yet.</div>`;
+      return;
+    }
 
-      function saveGovInbox(items) {
-        writeJsonArray(GOV_INBOX_KEY, items);
-      }
-
-      function recordInGovInbox(pkt, viaTag = "RF_MESH_RELAY") {
-        if (!pkt || !pkt.id) return;
-        const inbox = loadGovInbox();
-        const existing = inbox.find(x => x.id === pkt.id);
-        if (existing) {
-          existing.hops = Math.max(Number(existing.hops || 1), Number(pkt.hops || 1));
-          existing.via = viaTag;
-          existing.receivedAt = new Date().toLocaleTimeString();
-          saveGovInbox(inbox);
-          renderGovSosInbox();
-          return;
-        }
-
-        inbox.unshift({
-          ...pkt,
-          hops: Number(pkt.hops || 1),
-          via: viaTag,
-          receivedAt: new Date().toLocaleTimeString(),
-          ack: false
-        });
-        saveGovInbox(inbox);
-        renderGovSosInbox();
-      }
-
-      function buildLoRaPacket(pkt) {
-        const lat = typeof pkt.lat === "number" ? pkt.lat.toFixed(5) : "0.00000";
-        const lon = typeof pkt.lon === "number" ? pkt.lon.toFixed(5) : "0.00000";
-        const msg = String(pkt.message || "GLOF EMERGENCY").replace(/[|]/g, "/").slice(0, 64);
-        return `LORA_SOS|${pkt.id}|${pkt.severity}|${lat},${lon}|PAX:${pkt.people}|HOP:${pkt.hops}|${msg}`;
-      }
-
-      async function trySendViaSerialLoRa(frame) {
-        if (!("serial" in navigator)) return false;
-        try {
-          if (!serialPort) {
-            const ports = await navigator.serial.getPorts();
-            serialPort = ports[0] || null;
-          }
-          if (!serialPort) return false;
-          if (!serialPort.writable) await serialPort.open({ baudRate: 9600 });
-          const writer = serialPort.writable.getWriter();
-          await writer.write(new TextEncoder().encode(frame + "\n"));
-          writer.releaseLock();
-          return true;
-        } catch {
-          return false;
-        }
-      }
-
-      function trySendViaLocalRelay(pkt) {
-        try {
-          if (relayChannel) {
-            relayChannel.postMessage({ type: "GLOF_RF_RELAY_PKT", packet: pkt });
-          }
-        } catch { }
-        // Always mirror into shared relay inbox so same-browser Government tab receives it even without BroadcastChannel
-        recordInGovInbox({ ...pkt, hops: (pkt.hops || 1) + 1 }, "LOCAL_RF_RELAY");
-        return true;
-      }
-
-      function triggerSmsDispatch(frame) {
-        const body = encodeURIComponent(frame);
-        window.location.href = `sms:?body=${body}`;
-        return true;
-      }
-
-      async function trySendOnlineApi(pkt) {
-        if (!navigator.onLine || typeof api !== "function") return false;
-        try {
-          await api("/incidents", {
-            method: "POST",
-            body: JSON.stringify({
-              message: `[${pkt.transport} · ${pkt.frame}] ${pkt.message}`,
-              latitude: pkt.lat,
-              longitude: pkt.lon,
-              severity: pkt.severity,
-              source: "IMMEDIATE_SOS_DISPATCH"
-            })
-          });
-          return true;
-        } catch {
-          return false;
-        }
-      }
-
-      async function dispatchSosImmediately({ message, severity = "CRITICAL", people = 1, transport = "AUTO_RF_RELAY", lat = null, lon = null }) {
-        const pkt = {
-          id: "SOS-" + Date.now().toString(36).toUpperCase(),
-          time: new Date().toLocaleTimeString(),
-          severity: (typeof lvl === "function" ? lvl(severity) : severity) || "CRITICAL",
-          people: Math.max(1, Number(people) || 1),
-          lat: typeof lat === "number" ? lat : null,
-          lon: typeof lon === "number" ? lon : null,
-          message: (message || "GLOF flood SOS — immediate assistance needed").trim(),
-          transport,
-          hops: 1,
-          status: "DISPATCHING"
-        };
-        pkt.frame = buildLoRaPacket(pkt);
-
-        if (transport === "SMS_OUTBOUND") {
-          triggerSmsDispatch(pkt.frame);
-          trySendViaLocalRelay(pkt);
-          pkt.status = "SENT_VIA_SMS_INTENT";
-        } else if (transport === "SERIAL_LORA") {
-          const serialOk = await trySendViaSerialLoRa(pkt.frame);
-          trySendViaLocalRelay(pkt);
-          pkt.status = serialOk ? "TRANSMITTED_LORA_RF" : "DISPATCHED_LOCAL_RELAY";
-        } else {
-          const onlineOk = await trySendOnlineApi(pkt);
-          const serialOk = await trySendViaSerialLoRa(pkt.frame);
-          trySendViaLocalRelay(pkt);
-
-          if (onlineOk) {
-            pkt.status = "SENT_LIVE";
-          } else if (serialOk) {
-            pkt.status = "TRANSMITTED_LORA_RF";
-          } else {
-            pkt.status = "DISPATCHED_LOCAL_RELAY";
-          }
-        }
-
-        const items = loadLog();
-        items.unshift(pkt);
-        saveLog(items);
-        renderDispatchedList();
-      }
-
-      function renderDispatchedList() {
-        const box = document.getElementById("sos-dispatched-list");
-        if (!box) return;
-        const items = loadLog();
-        if (!items.length) {
-          box.innerHTML = `<div class="sub">No SOS reports dispatched yet.</div>`;
-          return;
-        }
-
-        box.innerHTML = items.map(p => `
+    box.innerHTML = items.map(p => `
       <div class="sos-pkt-card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap">
           <b>${esc(p.id)} · ${esc(p.time)} · <span style="color:${col(p.severity)}">${esc(p.severity)}</span></b>
@@ -4502,37 +4502,36 @@
         <div class="sos-pkt-mono">${esc(p.frame)}</div>
       </div>
     `).join("");
-      }
+  }
 
-      function isSafetyHomeView(mainEl) {
-        const txt = (mainEl?.innerText || "").toLowerCase();
-        const isEvac = /your nearest lake|show evacuation plan|safe route & shelters/i.test(txt);
-        const isGuide = /safety guide|what to do before, during and after/i.test(txt);
-        const isReport = /report an incident/i.test(txt) && !/where are you/i.test(txt);
-        if (isEvac || isGuide || isReport) return false;
-        return /where are you|safe|glacial lakes along your river corridor|safety home/i.test(txt);
-      }
+  function isSafetyHomeView(mainEl) {
+    const txt = (mainEl?.innerText || "").toLowerCase();
+    const isEvac = /your nearest lake|show evacuation plan|safe route & shelters/i.test(txt);
+    const isGuide = /safety guide|what to do before, during and after/i.test(txt);
+    const isReport = /report an incident/i.test(txt) && !/where are you/i.test(txt);
+    if (isEvac || isGuide || isReport) return false;
+    return /where are you|safe|glacial lakes along your river corridor|safety home/i.test(txt);
+  }
 
-      function mountImmediateSosUi() {
-        const mainEl = document.getElementById("main");
-        if (!mainEl) return;
+  function mountImmediateSosUi() {
+    const mainEl = document.getElementById("main");
+    if (!mainEl) return;
 
-        // Remove SOS card if we navigated away from Safety Home
-        const existing = document.getElementById("immediate-sos-panel");
-        if (!isSafetyHomeView(mainEl)) {
-          if (existing) existing.remove();
-          return;
-        }
+    const existing = document.getElementById("immediate-sos-panel");
+    if (!isSafetyHomeView(mainEl)) {
+      if (existing) existing.remove();
+      return;
+    }
 
-        if (existing) {
-          renderDispatchedList();
-          return;
-        }
+    if (existing) {
+      renderDispatchedList();
+      return;
+    }
 
-        const sec = document.createElement("section");
-        sec.id = "immediate-sos-panel";
-        sec.className = "sos-box";
-        sec.innerHTML = `
+    const sec = document.createElement("section");
+    sec.id = "immediate-sos-panel";
+    sec.className = "sos-box";
+    sec.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap">
         <div>
           <h3 style="margin:0">📡 Immediate SOS &amp; LoRa / Relay Dispatch</h3>
@@ -4576,66 +4575,68 @@
       <div id="sos-dispatched-list" class="sos-queue-list"></div>
     `;
 
-        // Place right below the main hero status card on Safety Home
-        const heroCard = mainEl.querySelector(".citizen-status-card, .status-banner, [data-citizen-status]")
-          || Array.from(mainEl.querySelectorAll(".card, section, div")).find(el => /\bsafe\b/i.test(el.textContent || "") && /nearest safe high ground/i.test(el.textContent || ""));
-        if (heroCard && heroCard.parentElement === mainEl) {
-          heroCard.insertAdjacentElement("afterend", sec);
-        } else if (heroCard) {
-          heroCard.insertAdjacentElement("afterend", sec);
-        } else {
-          mainEl.prepend(sec);
-        }
+    // Find the main hero / SAFE status block and insert right after it
+    const safeHeading = Array.from(mainEl.querySelectorAll("h1, h2, h3, div, span")).find(
+      el => /^(safe|evacuate now|flood warning|elevated watch)\b/i.test((el.textContent || "").trim())
+    );
+    const heroCard = safeHeading?.closest(".card, section, [class*='card'], [class*='hero'], [style*='background']")
+      || safeHeading?.parentElement?.parentElement;
 
-        renderDispatchedList();
+    if (heroCard && heroCard.parentElement) {
+      heroCard.insertAdjacentElement("afterend", sec);
+    } else {
+      mainEl.appendChild(sec);
+    }
 
-        const pairBtn = document.getElementById("sos-pair-lora");
-        if (pairBtn) {
-          if (!("serial" in navigator)) {
-            pairBtn.style.display = "none";
-          } else {
-            pairBtn.onclick = async () => {
-              try {
-                serialPort = await navigator.serial.requestPort();
-                await serialPort.open({ baudRate: 9600 });
-              } catch { }
-            };
-          }
-        }
+    renderDispatchedList();
 
-        document.getElementById("imm-sos-send").onclick = () => {
-          const msg = document.getElementById("imm-sos-msg")?.value || "GLOF SOS triggered";
-          const sev = document.getElementById("imm-sos-sev")?.value || "HIGH";
-          const pax = Number(document.getElementById("imm-sos-pax")?.value || 1);
-          const path = document.getElementById("imm-sos-path")?.value || "AUTO_RF_RELAY";
-
-          const run = pos => dispatchSosImmediately({
-            message: msg,
-            severity: sev,
-            people: pax,
-            transport: path,
-            lat: pos?.coords?.latitude ?? null,
-            lon: pos?.coords?.longitude ?? null
-          });
-
-          if (navigator.geolocation) {
-            navigator.geolocation.getCurrentPosition(run, () => run(null), { timeout: 2000 });
-          } else {
-            run(null);
-          }
+    const pairBtn = document.getElementById("sos-pair-lora");
+    if (pairBtn) {
+      if (!("serial" in navigator)) {
+        pairBtn.style.display = "none";
+      } else {
+        pairBtn.onclick = async () => {
+          try {
+            serialPort = await navigator.serial.requestPort();
+            await serialPort.open({ baudRate: 9600 });
+          } catch { }
         };
       }
+    }
 
-      function renderGovSosInbox() {
-        const listEl = document.getElementById("gov-rf-sos-feed");
-        if (!listEl) return;
-        const inbox = loadGovInbox();
-        if (!inbox.length) {
-          listEl.innerHTML = `<div class="sub">No RF / LoRa SOS packets received in Command Centre yet.</div>`;
-          return;
-        }
+    document.getElementById("imm-sos-send").onclick = () => {
+      const msg = document.getElementById("imm-sos-msg")?.value || "GLOF SOS triggered";
+      const sev = document.getElementById("imm-sos-sev")?.value || "HIGH";
+      const pax = Number(document.getElementById("imm-sos-pax")?.value || 1);
+      const path = document.getElementById("imm-sos-path")?.value || "AUTO_RF_RELAY";
 
-        listEl.innerHTML = inbox.map(pkt => `
+      const run = pos => dispatchSosImmediately({
+        message: msg,
+        severity: sev,
+        people: pax,
+        transport: path,
+        lat: pos?.coords?.latitude ?? null,
+        lon: pos?.coords?.longitude ?? null
+      });
+
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(run, () => run(null), { timeout: 2000 });
+      } else {
+        run(null);
+      }
+    };
+  }
+
+  function renderGovSosInbox() {
+    const listEl = document.getElementById("gov-rf-sos-feed");
+    if (!listEl) return;
+    const inbox = loadGovInbox();
+    if (!inbox.length) {
+      listEl.innerHTML = `<div class="sub">No RF / LoRa SOS packets received in Command Centre yet.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = inbox.map(pkt => `
       <div class="sos-pkt-card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap">
           <b>${esc(pkt.id)} · <span style="color:${col(pkt.severity)}">${esc(pkt.severity)}</span> · ${esc(pkt.receivedAt || pkt.time || "")}</b>
@@ -4650,97 +4651,103 @@
       </div>
     `).join("");
 
-        listEl.querySelectorAll("[data-gov-ack]").forEach(btn => {
-          btn.onclick = () => {
-            const id = btn.getAttribute("data-gov-ack");
-            const next = loadGovInbox().map(item => item.id === id ? { ...item, ack: !item.ack } : item);
-            saveGovInbox(next);
-            renderGovSosInbox();
-          };
-        });
-      }
+    listEl.querySelectorAll("[data-gov-ack]").forEach(btn => {
+      btn.onclick = () => {
+        const id = btn.getAttribute("data-gov-ack");
+        const next = loadGovInbox().map(item => item.id === id ? { ...item, ack: !item.ack } : item);
+        saveGovInbox(next);
+        renderGovSosInbox();
+      };
+    });
+  }
 
-      function mountCommandCentreSosCard() {
-        const mainEl = document.getElementById("main");
-        if (!mainEl) return;
+  function mountCommandCentreSosCard() {
+    const mainEl = document.getElementById("main");
+    if (!mainEl) return;
 
-        const cmdHeading = Array.from(mainEl.querySelectorAll("h1, h2, h3, h4, div, span")).find(
-          el => /^command\s*centre$/i.test((el.textContent || "").trim())
-        );
-        if (!cmdHeading) return;
+    const cmdHeading = Array.from(mainEl.querySelectorAll("h1, h2, h3, h4, div, span")).find(
+      el => /^command\s*centre$/i.test((el.textContent || "").trim())
+    );
+    if (!cmdHeading) return;
 
-        // Find the grid/row container holding Alert Center & Incident Reports
-        const alertCard = Array.from(mainEl.querySelectorAll(".card, section, div, a, button")).find(
-          el => /alert\s*center/i.test(el.textContent || "") && /incident\s*reports/i.test((el.parentElement?.textContent || "") || (el.closest("[class*='grid'], [class*='row'], [style*='grid'], [style*='flex']")?.textContent || ""))
-        );
-        const gridEl = alertCard?.closest("[class*='grid'], [class*='row']")
-          || alertCard?.parentElement
-          || cmdHeading.parentElement;
+    // Walk forward from Command centre heading to find the container holding Alert Center & Incident Reports
+    let targetContainer = null;
+    let cursor = cmdHeading.parentElement;
+    for (let i = 0; i < 4 && cursor && !targetContainer; i++) {
+      const candidates = Array.from(cursor.querySelectorAll("div, section"));
+      targetContainer = candidates.find(el => {
+        const t = el.textContent || "";
+        const hasAlert = /alert\s*center/i.test(t);
+        const hasInc = /incident\s*reports/i.test(t);
+        const hasLiveMon = /live\s*monitoring/i.test(t);
+        return hasAlert && hasInc && !hasLiveMon && el.children.length >= 2 && el.children.length <= 5;
+      }) || null;
+      cursor = cursor.parentElement;
+    }
 
-        if (!gridEl) return;
+    if (!targetContainer) return;
 
-        if (!document.getElementById("cmd-rf-sos-card")) {
-          const card = document.createElement("div");
-          card.id = "cmd-rf-sos-card";
-          card.className = alertCard?.className ? alertCard.className.replace(/card/g, "").trim() || "card" : "card";
-          card.style.cssText = "border:1px solid rgba(56,189,248,.35);border-radius:14px;padding:1rem;background:rgba(15,23,42,.82)";
-          card.innerHTML = `
+    if (!document.getElementById("cmd-rf-sos-card")) {
+      const card = document.createElement("div");
+      card.id = "cmd-rf-sos-card";
+      card.style.cssText = "border:1px solid rgba(56,189,248,.35);border-radius:14px;padding:1rem;background:rgba(15,23,42,.82);min-width:0";
+      card.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap">
           <div>
             <div style="font-size:1.05rem;font-weight:700">📡 RF / LoRa SOS Relay</div>
             <div class="sub">Incoming offline SOS &amp; multi-hop radio packets from field citizens.</div>
           </div>
-          <button class="btn ghost sm" type="button" id="gov-sos-toggle">Open Feed</button>
+          <button class="btn ghost sm" type="button" id="gov-sos-toggle">Toggle Feed</button>
         </div>
         <div id="gov-rf-sos-drawer" style="display:block;margin-top:.75rem">
           <div id="gov-rf-sos-feed" class="sos-queue-list"></div>
         </div>
       `;
-          gridEl.appendChild(card);
+      targetContainer.appendChild(card);
 
-          document.getElementById("gov-sos-toggle").onclick = () => {
-            const drawer = document.getElementById("gov-rf-sos-drawer");
-            if (drawer) drawer.style.display = drawer.style.display === "none" ? "block" : "none";
-          };
-        }
+      document.getElementById("gov-sos-toggle").onclick = () => {
+        const drawer = document.getElementById("gov-rf-sos-drawer");
+        if (drawer) drawer.style.display = drawer.style.display === "none" ? "block" : "none";
+      };
+    }
 
-        renderGovSosInbox();
-      }
+    renderGovSosInbox();
+  }
 
-      if (relayChannel) {
-        relayChannel.onmessage = ev => {
-          const incoming = ev?.data?.packet;
-          if (!incoming || !incoming.id) return;
-          recordInGovInbox({ ...incoming, hops: (incoming.hops || 1) + 1 }, "BROADCAST_RF_RELAY");
-        };
-      }
+  if (relayChannel) {
+    relayChannel.onmessage = ev => {
+      const incoming = ev?.data?.packet;
+      if (!incoming || !incoming.id) return;
+      recordInGovInbox({ ...incoming, hops: (incoming.hops || 1) + 1 }, "BROADCAST_RF_RELAY");
+    };
+  }
 
-      window.addEventListener("storage", ev => {
-        if (ev.key === GOV_INBOX_KEY || ev.key === SOS_LOG_KEY) {
-          renderGovSosInbox();
-          renderDispatchedList();
-        }
-      });
+  window.addEventListener("storage", ev => {
+    if (ev.key === GOV_INBOX_KEY || ev.key === SOS_LOG_KEY) {
+      renderGovSosInbox();
+      renderDispatchedList();
+    }
+  });
 
-      window.addEventListener("load", () => {
-        setTimeout(() => {
-          mountImmediateSosUi();
-          mountCommandCentreSosCard();
-        }, 220);
-      });
+  const scheduleMounts = () => {
+    setTimeout(() => {
+      mountImmediateSosUi();
+      mountCommandCentreSosCard();
+    }, 180);
+    setTimeout(() => {
+      mountImmediateSosUi();
+      mountCommandCentreSosCard();
+    }, 500);
+  };
 
-      document.addEventListener("click", () => {
-        setTimeout(() => {
-          mountImmediateSosUi();
-          mountCommandCentreSosCard();
-        }, 180);
-      }, true);
-      document.addEventListener("change", e => {
-        if (e.target && e.target.closest("#main") && e.target.tagName === "SELECT") {
-          setTimeout(syncEvacuationOfflineMap, 120);
-        }
-      }, true);
-    })();
+  window.addEventListener("load", scheduleMounts);
+  document.addEventListener("click", scheduleMounts, true);
+  document.addEventListener("change", e => {
+    if (e.target && e.target.closest("#main") && e.target.tagName === "SELECT") {
+      setTimeout(syncEvacuationOfflineMap, 120);
+    }
+  }, true);
+})();
     // ---------- citizen portal ----------
     const CIT = [["c0", "🏠", "Safety Home"], ["c1", "🔔", "My Alerts"], ["c2", "🧭", "Evacuation Help"], ["c3", "📸", "Report an Incident"], ["c4", "🕵️", "Fact-check Rumours"], ["c5", "📘", "Safety Guide"]];
     const SAFE = {
