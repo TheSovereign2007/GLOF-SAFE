@@ -4776,6 +4776,15 @@
     } catch { }
   }
 
+  function isGovernmentView() {
+    const headerTxt = (document.querySelector("header, nav, .topbar, .navbar")?.innerText || "").toLowerCase();
+    const mainTxt = (document.getElementById("main")?.innerText || "").toLowerCase();
+    if (/demo citizen|\bcitizen\b/i.test(headerTxt) && !/government|demo officer/i.test(headerTxt)) {
+      return false;
+    }
+    return /government|demo officer|command\s*centre|alert\s*center|incident\s*reports|live\s*monitoring/i.test(headerTxt + " " + mainTxt);
+  }
+
   function isSosPacket(pkt) {
     if (!pkt || typeof pkt !== "object") return false;
     const frame = String(pkt.frame || "");
@@ -4818,21 +4827,73 @@
     renderSosReceiverInbox();
   }
 
+  // Pull any dispatched SOS packets from localStorage that haven't landed in the inbox yet
+  function syncDispatchedToInbox() {
+    try {
+      const rawSent = localStorage.getItem(SOS_LOG_KEY);
+      if (!rawSent) return;
+      const sentList = JSON.parse(rawSent);
+      if (!Array.isArray(sentList) || !sentList.length) return;
+
+      const inbox = readInbox();
+      const existingIds = new Set(inbox.map(x => x.id));
+      let added = false;
+
+      sentList.slice(0, 20).forEach(pkt => {
+        if (pkt && pkt.id && !existingIds.has(pkt.id) && isSosPacket(pkt)) {
+          inbox.unshift({
+            ...pkt,
+            hops: Math.max(1, Number(pkt.hops) || 1),
+            via: "LOCAL_RELAY",
+            receivedAt: pkt.time || new Date().toLocaleTimeString(),
+            ack: false
+          });
+          existingIds.add(pkt.id);
+          added = true;
+        }
+      });
+
+      if (added) {
+        writeInbox(inbox);
+      }
+    } catch { }
+  }
+
   function getOrCreateReceiverHost() {
     let host = document.getElementById("sos-receiver-inbox");
-    if (host) return host;
+    const senderPanel = document.getElementById("immediate-sos-panel");
 
-    host = document.createElement("section");
-    host.id = "sos-receiver-inbox";
-    host.style.cssText =
-      "border:1px solid rgba(56,189,248,.35);border-radius:12px;padding:.9rem;margin-top:.85rem;background:rgba(15,23,42,.82)";
-    const anchor = document.getElementById("main") || document.body;
-    anchor.appendChild(host);
+    // Integrate right inside the SOS sender panel so it sits together as part of one unified SOS card
+    if (senderPanel) {
+      if (!host) {
+        host = document.createElement("div");
+        host.id = "sos-receiver-inbox";
+        senderPanel.appendChild(host);
+      } else if (host.parentElement !== senderPanel) {
+        senderPanel.appendChild(host);
+      }
+      host.style.cssText =
+        "margin-top:1rem;padding-top:.85rem;border-top:1px solid rgba(148,163,184,.22)";
+      return host;
+    }
+
+    if (!host) {
+      host = document.createElement("section");
+      host.id = "sos-receiver-inbox";
+      host.style.cssText =
+        "border:1px solid rgba(56,189,248,.35);border-radius:12px;padding:.9rem;margin-top:.85rem;background:rgba(15,23,42,.82)";
+      const anchor = document.getElementById("main") || document.body;
+      anchor.appendChild(host);
+    }
     return host;
   }
 
   function renderSosReceiverInbox() {
+    syncDispatchedToInbox();
     const host = getOrCreateReceiverHost();
+    if (!host) return;
+
+    const govMode = isGovernmentView();
     const items = readInbox().filter(isSosPacket);
 
     const safeText = v =>
@@ -4845,10 +4906,10 @@
     host.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap">
         <div>
-          <h4 style="margin:0">🚨 Dedicated SOS Receiver Inbox (${items.length})</h4>
-          <div class="sub">Receives incoming SOS packets only (separate from normal incident reports).</div>
+          <h4 style="margin:0">🚨 Dedicated SOS Receiver (${items.length})</h4>
+          <div class="sub">SOS-only relay feed (separate from general incident reports).</div>
         </div>
-        <button class="btn ghost sm" type="button" id="sos-receiver-clear">Clear Inbox</button>
+        ${govMode ? `<button class="btn ghost sm" type="button" id="sos-receiver-clear">Clear Inbox</button>` : ""}
       </div>
       <div id="sos-receiver-list" style="margin-top:.65rem;display:grid;gap:.55rem">
         ${
@@ -4862,9 +4923,13 @@
                 <div style="margin-top:.25rem">${safeText(pkt.message)}</div>
                 <div class="sub" style="margin-top:.2rem">People: ${safeText(pkt.people)} · Hops: ${safeText(pkt.hops)} · Path: ${safeText(pkt.transport)}</div>
                 <div class="sos-pkt-mono">${safeText(pkt.frame)}</div>
-                <div style="margin-top:.45rem">
-                  <button class="btn ghost sm" type="button" data-sos-ack-id="${safeText(pkt.id)}">${pkt.ack ? "✓ Acknowledged" : "Acknowledge SOS"}</button>
-                </div>
+                ${
+                  govMode
+                    ? `<div style="margin-top:.45rem">
+                        <button class="btn ghost sm" type="button" data-sos-ack-id="${safeText(pkt.id)}">${pkt.ack ? "✓ Acknowledged" : "Acknowledge SOS"}</button>
+                      </div>`
+                    : ""
+                }
               </div>
             `).join("")
             : `<div class="sub">No incoming SOS messages received yet.</div>`
@@ -4880,19 +4945,20 @@
       };
     }
 
-    host.querySelectorAll("[data-sos-ack-id]").forEach(btn => {
-      btn.onclick = () => {
-        const targetId = btn.getAttribute("data-sos-ack-id");
-        const next = readInbox().map(entry =>
-          entry.id === targetId ? { ...entry, ack: !entry.ack } : entry
-        );
-        writeInbox(next);
-        renderSosReceiverInbox();
-      };
-    });
+    if (govMode) {
+      host.querySelectorAll("[data-sos-ack-id]").forEach(btn => {
+        btn.onclick = () => {
+          const targetId = btn.getAttribute("data-sos-ack-id");
+          const next = readInbox().map(entry =>
+            entry.id === targetId ? { ...entry, ack: !entry.ack } : entry
+          );
+          writeInbox(next);
+          renderSosReceiverInbox();
+        };
+      });
+    }
   }
 
-  // Listen for live packets broadcast from the SOS sender
   if (relayChannel) {
     relayChannel.onmessage = event => {
       const pkt = event?.data?.packet;
@@ -4901,20 +4967,13 @@
     };
   }
 
-  // Listen for cross-tab storage updates
   window.addEventListener("storage", event => {
-    if (event.key === GOV_INBOX_KEY) {
+    if (event.key === GOV_INBOX_KEY || event.key === SOS_LOG_KEY) {
       renderSosReceiverInbox();
-    } else if (event.key === SOS_LOG_KEY && event.newValue) {
-      try {
-        const sentList = JSON.parse(event.newValue);
-        if (Array.isArray(sentList) && sentList[0]) {
-          receiveSosPacket({ ...sentList[0], hops: (Number(sentList[0].hops) || 1) + 1 }, "LOCAL_RELAY");
-        }
-      } catch { }
     }
   });
 
+  setInterval(renderSosReceiverInbox, 1500);
   window.addEventListener("load", () => setTimeout(renderSosReceiverInbox, 200));
   document.addEventListener("click", () => setTimeout(renderSosReceiverInbox, 200), true);
   window.glofReceiveSos = receiveSosPacket;
