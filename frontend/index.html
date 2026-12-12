@@ -2688,33 +2688,207 @@
 
     // ---------- generic result renderer (works for every endpoint) ----------
     const fmt = v => typeof v === "number" ? (Number.isInteger(v) ? v : +v.toFixed(4)) : v;
+    const NOISE_KEYS = new Set([
+      "thumbnail_url", "product_url", "preview_url", "quicklook_url",
+      "download_url", "asset_url", "raw_url", "tile_url"
+    ]);
+
+    function pickNumericSeries(arr) {
+      if (!Array.isArray(arr) || arr.length < 2) return null;
+      const objs = arr.filter(x => x && typeof x === "object" && !Array.isArray(x));
+      if (objs.length < 2) return null;
+      const keys = [...new Set(objs.flatMap(o => Object.keys(o)))];
+      const valKey = keys.find(k =>
+        !/^(id|lake_id|code|year|lat|latitude|lon|longitude)$/i.test(k) &&
+        objs.some(o => typeof o[k] === "number" && Number.isFinite(o[k]))
+      );
+      if (!valKey) return null;
+      const lblKey = keys.find(k =>
+        k !== valKey && !NOISE_KEYS.has(k) &&
+        objs.some(o => o[k] !== null && o[k] !== undefined && typeof o[k] !== "object")
+      );
+      if (!lblKey) return null;
+      const pts = objs
+        .map(o => ({ label: String(o[lblKey] ?? ""), value: Number(o[valKey]) }))
+        .filter(p => p.label && Number.isFinite(p.value));
+      return pts.length >= 2 ? { title: `${lblKey.replace(/_/g, " ")} → ${valKey.replace(/_/g, " ")}`, pts } : null;
+    }
+
+    function renderBarChart(title, pts, accent = "var(--pri)") {
+      if (!Array.isArray(pts) || !pts.length) return "";
+      const sliced = pts.slice(0, 12);
+      const maxAbs = Math.max(...sliced.map(p => Math.abs(Number(p.value) || 0)), 1);
+      return `<div class="sec">
+        <h4>${esc(title)}</h4>
+        <div class="bars">${sliced.map(p => {
+          const val = Number(p.value) || 0;
+          const pct = Math.max(8, Math.min(100, (Math.abs(val) / maxAbs) * 100));
+          const barCol = val < 0 ? "var(--HIGH)" : accent;
+          return `<div style="height:${pct}%;background:${barCol}"><em>${esc(String(fmt(val)))}</em><u>${esc(String(p.label).slice(0, 12))}</u></div>`;
+        }).join("")}</div>
+      </div>`;
+    }
+
+    function renderFlowDiagram(title, steps, accent = "var(--pri2)") {
+      const clean = (Array.isArray(steps) ? steps : [])
+        .map(s => (s && typeof s === "object" ? (s.name || s.stage || s.step || s.label || "") : String(s || "")))
+        .map(s => s.trim())
+        .filter(Boolean)
+        .slice(0, 6);
+      if (clean.length < 2) return "";
+      return `<div class="sec">
+        <h4>${esc(title)}</h4>
+        <div style="display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;margin-top:.35rem">
+          ${clean.map((st, idx) => `
+            <div style="padding:.48rem .72rem;border-radius:10px;border:1px solid color-mix(in srgb, ${accent} 45%, transparent);background:color-mix(in srgb, ${accent} 13%, transparent);font-size:.8rem;line-height:1.25">
+              <div style="font-size:.66rem;opacity:.72;font-weight:800;letter-spacing:.04em">STAGE ${idx + 1}</div>
+              <b>${esc(st)}</b>
+            </div>
+            ${idx < clean.length - 1 ? `<span style="color:var(--mute);font-weight:900">→</span>` : ""}
+          `).join("")}
+        </div>
+      </div>`;
+    }
+
+    function renderComparisonBars(title, pairs) {
+      const items = (pairs || []).filter(p => p && Number.isFinite(Number(p.value)));
+      if (!items.length) return "";
+      const peak = Math.max(...items.map(p => Math.abs(Number(p.value))), 1);
+      return `<div class="sec">
+        <h4>${esc(title)}</h4>
+        <div style="display:grid;gap:.55rem;margin-top:.35rem">
+          ${items.map(p => {
+            const num = Number(p.value);
+            const pct = Math.max(5, Math.min(100, (Math.abs(num) / peak) * 100));
+            const c = p.color || "var(--pri)";
+            return `<div>
+              <div style="display:flex;justify-content:space-between;font-size:.8rem;gap:.5rem">
+                <span style="color:var(--mute);font-weight:700">${esc(p.label)}</span>
+                <b>${esc(String(fmt(num)))}${p.unit ? " " + esc(p.unit) : ""}</b>
+              </div>
+              <div style="height:9px;border-radius:999px;background:rgba(148,163,184,.16);overflow:hidden;margin-top:4px">
+                <div style="width:${pct}%;height:100%;border-radius:999px;background:${c}"></div>
+              </div>
+            </div>`;
+          }).join("")}
+        </div>
+      </div>`;
+    }
+
     function R(v) {
       if (v === null || v === undefined || v === "") return "—";
       if (typeof v === "boolean") return v ? "✅ Yes" : "❌ No";
       if (typeof v !== "object") {
         const s = String(v), l = lvl(s);
         if (l) return `<span class="pill" style="--c:${col(l)}">${esc(s)}</span>`;
-        if (/UNAVAILABLE|FALLBACK|ERROR/.test(s) && s.length < 40) return `<span class="pill" style="--c:var(--MEDIUM)">${esc(s)}</span>`;
+        if (/UNAVAILABLE|FALLBACK|ERROR/.test(s) && s.length < 40) {
+          return `<span class="pill" style="--c:var(--MEDIUM)">${esc(s)}</span>`;
+        }
         return s.length > 90 || s.includes("\n") ? `<pre>${esc(s)}</pre>` : esc(fmt(v));
       }
+
       if (Array.isArray(v)) {
         if (!v.length) return "—";
-        if (typeof v[0] !== "object") return v.map(x => `<span class="chip">${esc(fmt(x))}</span>`).join("");
-        const cols = [...new Set(v.slice(0, 8).flatMap(o => Object.keys(o).filter(k => typeof o[k] !== "object")))].slice(0, 12);
-        return cols.length ? `<div class="tw"><table><tr>${cols.map(c => `<th>${c.replace(/_/g, " ")}</th>`).join("")}</tr>${v.slice(0, 200).map(o => `<tr>${cols.map(c => `<td>${R(o[c])}</td>`).join("")}</tr>`).join("")}</table></div>` : `<pre>${esc(JSON.stringify(v, null, 1))}</pre>`;
+        if (typeof v[0] !== "object") {
+          return `<div style="display:flex;flex-wrap:wrap;gap:.35rem">${v.map(x => `<span class="chip">${esc(fmt(x))}</span>`).join("")}</div>`;
+        }
+        const series = pickNumericSeries(v);
+        const chartHtml = series ? renderBarChart(series.title, series.pts) : "";
+        const cols = [...new Set(
+          v.slice(0, 8).flatMap(o =>
+            o && typeof o === "object"
+              ? Object.keys(o).filter(k => !NOISE_KEYS.has(k) && (typeof o[k] !== "object" || o[k] === null))
+              : []
+          )
+        )].slice(0, 10);
+        const tableHtml = cols.length
+          ? `<div class="tw"><table><tr>${cols.map(c => `<th>${esc(c.replace(/_/g, " "))}</th>`).join("")}</tr>${v.slice(0, 200).map(o => `<tr>${cols.map(c => `<td>${R(o ? o[c] : undefined)}</td>`).join("")}</tr>`).join("")}</table></div>`
+          : `<pre>${esc(JSON.stringify(v, null, 1))}</pre>`;
+        return chartHtml + tableHtml;
       }
-      const prim = Object.entries(v).filter(([, x]) => typeof x !== "object" || x === null), nest = Object.entries(v).filter(([, x]) => x && typeof x === "object");
-      return (prim.length ? `<div class="kv">${prim.map(([k, x]) => `<span>${k.replace(/_/g, " ")}</span><b>${R(x)}</b>`).join("")}</div>` : "") +
-        nest.map(([k, x]) => `<div class="sec"><h4>${k.replace(/_/g, " ")}</h4>${R(x)}</div>`).join("");
+
+      const entries = Object.entries(v).filter(([k]) => !NOISE_KEYS.has(k));
+      const prim = entries.filter(([, x]) => typeof x !== "object" || x === null);
+      const nest = entries.filter(([, x]) => x && typeof x === "object");
+
+      const numericMeters = prim
+        .filter(([k, x]) => typeof x === "number" && Number.isFinite(x) && !/^(id|lake_id|year|lat|latitude|lon|longitude)$/i.test(k))
+        .slice(0, 4)
+        .map(([k, x]) => ({
+          label: k.replace(/_/g, " "),
+          value: x,
+          unit: /pct|percent|cover|cloud|ndwi|ndti/i.test(k) ? "%" : "",
+          color: /risk|flood|depth|anomaly|spike|turbidity|damage|hazard/i.test(k) ? "var(--HIGH)" : "var(--pri)"
+        }));
+
+      const meterBlock = numericMeters.length ? renderComparisonBars("Key Metrics", numericMeters) : "";
+      const kvBlock = prim.length
+        ? `<div class="kv">${prim.map(([k, x]) => `<span>${esc(k.replace(/_/g, " "))}</span><b>${R(x)}</b>`).join("")}</div>`
+        : "";
+      const nestBlock = nest
+        .map(([k, x]) => `<div class="sec"><h4>${esc(k.replace(/_/g, " "))}</h4>${R(x)}</div>`)
+        .join("");
+
+      return meterBlock + kvBlock + nestBlock;
     }
-    const ring = (s, l, max = 100) => `<div class="ring" style="--c:${col(l)};--p:${Math.min(100, s / max * 100)}"><div><span>${Math.round(s)}<small>${l}</small></span></div></div>`;
-    function extra(d) {
+
+    const ring = (s, l, max = 100) => {
+      const num = Number(s);
+      if (!Number.isFinite(num)) return "";
+      const safeMax = Math.max(Number(max) || 100, Math.abs(num), 1);
+      const pct = Math.min(100, Math.max(0, (num / safeMax) * 100));
+      return `<div class="ring" style="--c:${col(l)};--p:${pct}"><div><span>${Math.round(num)}<small>${esc(String(l))}</small></span></div></div>`;
+    };
+
+    function extra(d, it = null) {
       let h = "";
-      if (d && typeof d.risk_score === "number" && d.risk_level) h += ring(d.risk_score, String(d.risk_level).toUpperCase(), d.risk_score > 20 ? 100 : 12);
-      if (d && d.historical_years) {
-        const ys = [...d.historical_years, d.target_year], as = [...d.historical_area_km2, d.projected_area_km2], mx = Math.max(...as, d.projected_area_upper_km2 || 0);
-        h += `<div class="bars">${ys.map((y, i) => `<div style="height:${as[i] / mx * 100}%;${i == ys.length - 1 ? "opacity:.6" : ""}"><em>${fmt(as[i])}</em><u>${y}</u></div>`).join("")}</div>`;
+      if (!d || typeof d !== "object") return h;
+      const title = (it && it.t) ? String(it.t) : "";
+
+      // 1. Risk Gauge (Pre-Disaster & Present Live)
+      if (typeof d.risk_score === "number" && Number.isFinite(d.risk_score) && d.risk_level) {
+        h += ring(d.risk_score, String(d.risk_level).toUpperCase(), d.risk_score > 20 ? 100 : 12);
       }
+
+      // 2. Growth Forecast / Projection Trend (Pre-Disaster)
+      if (Array.isArray(d.historical_years) && d.target_year !== undefined) {
+        const years = [...d.historical_years, d.target_year];
+        const areas = [...(Array.isArray(d.historical_area_km2) ? d.historical_area_km2 : []), d.projected_area_km2]
+          .map(Number)
+          .filter(Number.isFinite);
+        if (years.length === areas.length && areas.length >= 2) {
+          h += renderBarChart("Projected Lake Area (km²)", years.map((y, i) => ({ label: y, value: areas[i] })), "var(--pri2)");
+        }
+      }
+
+      // 3. Before / After or Impact Comparison Bars (Pre-Disaster & Post-Disaster)
+      const cmpPairs = [];
+      for (const [k, val] of Object.entries(d)) {
+        if (typeof val === "number" && Number.isFinite(val) && /(before|after|pre_|post_|initial|final|exposed|affected|rescued|depth|lead_time|runout)/i.test(k)) {
+          cmpPairs.push({ label: k.replace(/_/g, " "), value: val });
+        }
+      }
+      if (cmpPairs.length >= 2) {
+        h += renderComparisonBars("Comparative Impact & Metrics", cmpPairs.slice(0, 6), "var(--pri2)");
+      }
+
+      // 4. Pipeline / Cascade / Bayesian Flow Diagram (Present Live)
+      if (/pipeline|cascade|bayesian|flow|sensor\s*flow/i.test(title)) {
+        const rawSteps = Array.isArray(d.steps) ? d.steps
+          : Array.isArray(d.stages) ? d.stages
+          : Array.isArray(d.cascade) ? d.cascade
+          : ["Telemetry / Input", "Anomaly & Signal Check", "Risk Fusion", "Action / Alert"];
+        h += renderFlowDiagram("Operational Flow Diagram", rawSteps, "var(--pri2)");
+      }
+
+      // 5. Recovery Stage Diagram (Post-Disaster)
+      if (d.stage || Array.isArray(d.recovery_stages) || /recovery/i.test(title)) {
+        const order = ["DISASTER", "RESCUE", "RELIEF", "RECOVERY"];
+        const current = String(d.stage || "").toUpperCase();
+        const mapped = order.map(st => st === current ? `● ${st} (ACTIVE)` : st);
+        h += renderFlowDiagram("Post-Disaster Recovery Stages", mapped, "var(--LOW)");
+      }
+
       return h;
     }
 
@@ -2852,7 +3026,7 @@
         if (it.j) o.body = JSON.stringify(it.w ? { [it.w]: vals } : it.x ? it.x(vals) : vals);
         else { const q = new URLSearchParams(Object.entries(vals).filter(([k, v]) => !it.p.includes("{" + k + "}") && v !== "" && !Array.isArray(v))).toString(); if (q) o.path = "?" + q; }
         const d = await api(path + (o.path || ""), o); let raw = false;
-        out.innerHTML = `<div class="card"><div class="meta"><span class="pill" style="--c:var(--LOW)">200 OK</span><small>${((performance.now() - t0) / 1000).toFixed(1)}s</small><button class="btn ghost sm" id="rw">{ } Raw JSON</button></div>${extra(d)}<div id="rv">${R(d)}</div></div>`;
+        out.innerHTML = `<div class="card"><div class="meta"><span class="pill" style="--c:var(--LOW)">200 OK</span><small>${((performance.now() - t0) / 1000).toFixed(1)}s</small><button class="btn ghost sm" id="rw">{ } Raw JSON</button></div>${extra(d, it)}<div id="rv">${R(d)}</div></div>`;
         $("#rw").onclick = () => { raw = !raw; $("#rv").innerHTML = raw ? `<pre>${esc(JSON.stringify(d, null, 2))}</pre>` : R(d); };
         if (it.p === "/lakes" && it.m === "POST") { lakes = await api("/lakes"); toast("Lake added ✔"); }
       } catch (e) { out.innerHTML = `<div class="card"><span class="pill" style="--c:var(--CRITICAL)">Error</span><p>${esc(e.message)}</p></div>`; }
