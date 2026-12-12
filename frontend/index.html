@@ -4505,13 +4505,33 @@
       }
 
       function isSafetyHomeView(mainEl) {
-    const txt = (mainEl?.innerText || "").toLowerCase();
-    const isOtherView =
-      /alert\s*center|my\s*alerts|your\s*nearest\s*lake|show\s*evacuation\s*plan|safe\s*route\s*&\s*shelters|safety\s*guide|what\s*to\s*do\s*before,\s*during\s*and\s*after|fact-check\s*rumours|command\s*centre|live\s*monitoring|pre-disaster|post-disaster|historical\s*records/i.test(txt);
-    const isReportPage = /report\s*an\s*incident/i.test(txt) && !/report\s*a\s*river\s*anomaly/i.test(txt);
-    if (isOtherView || isReportPage) return false;
-    return /report\s*a\s*river\s*anomaly|get\s*sms\s*alerts|glacial\s*lakes\s*along\s*your\s*river\s*corridor|where\s*are\s*you|hello,/i.test(txt);
-  }
+        if (!mainEl) return false;
+
+        const activeNav = Array.from(
+          document.querySelectorAll("aside .nv, nav .nv, aside a, aside button, nav a, nav button")
+        ).find(el => {
+          const cls = (el.className || "").toString().toLowerCase();
+          const aria = (el.getAttribute("aria-current") || "").toLowerCase();
+          return /\bon\b|active|selected|current/.test(cls) || aria === "page" || aria === "true";
+        });
+
+        if (activeNav) {
+          const label = (activeNav.innerText || "").trim().toLowerCase();
+          if (/safety\s*home/.test(label)) return true;
+          if (/my\s*alerts|evacuation\s*help|report\s*an\s*incident|fact-check|safety\s*guide|alert\s*center|present|overview|pre-disaster|post-disaster|historical|gis/.test(label)) {
+            return false;
+          }
+        }
+
+        const txt = (mainEl.innerText || "").toLowerCase();
+        if (/alert\s*center|my\s*alerts|your\s*nearest\s*lake|show\s*evacuation\s*plan|safety\s*guide|fact-check\s*rumours|command\s*centre|live\s*monitoring|pre-disaster|post-disaster|historical\s*records/i.test(txt)) {
+          return false;
+        }
+        if (/report\s*an\s*incident/i.test(txt) && !/report\s*a\s*river\s*anomaly/i.test(txt)) {
+          return false;
+        }
+        return /report\s*a\s*river\s*anomaly|get\s*sms\s*alerts|glacial\s*lakes|where\s*are\s*you|hello,/i.test(txt);
+      }
 
       function mountImmediateSosUi() {
         const mainEl = document.getElementById("main");
@@ -4729,24 +4749,62 @@
         }
       });
 
+      function syncSosPanelsSafe() {
+        const mainEl = document.getElementById("main");
+        if (!mainEl) return;
+
+        if (isSafetyHomeView(mainEl)) {
+          mountImmediateSosUi();
+        } else {
+          const existing = document.getElementById("immediate-sos-panel");
+          if (existing) existing.remove();
+        }
+
+        mountCommandCentreSosCard();
+      }
+
       const scheduleMounts = () => {
-        setTimeout(() => {
-          mountImmediateSosUi();
-          mountCommandCentreSosCard();
-        }, 180);
-        setTimeout(() => {
-          mountImmediateSosUi();
-          mountCommandCentreSosCard();
-        }, 500);
+        setTimeout(syncSosPanelsSafe, 80);
+        setTimeout(syncSosPanelsSafe, 300);
+        setTimeout(syncSosPanelsSafe, 750);
       };
 
+      // Wrap citizen view entry points so switching back to Safety Home always restores the SOS panel
+      if (typeof window.cHome === "function") {
+        const origCHome = window.cHome;
+        window.cHome = function (...args) {
+          const res = origCHome.apply(this, args);
+          scheduleMounts();
+          return res;
+        };
+      }
+
+      ["cAlerts", "cEvac", "cReport", "cFact", "cGuide"].forEach(fnName => {
+        if (typeof window[fnName] === "function") {
+          const origFn = window[fnName];
+          window[fnName] = function (...args) {
+            const res = origFn.apply(this, args);
+            const existing = document.getElementById("immediate-sos-panel");
+            if (existing) existing.remove();
+            return res;
+          };
+        }
+      });
+
       window.addEventListener("load", scheduleMounts);
-      document.addEventListener("click", scheduleMounts, true);
+      window.addEventListener("hashchange", scheduleMounts);
+      window.addEventListener("popstate", scheduleMounts);
+      document.addEventListener("click", e => {
+        if (e.target && e.target.closest("#immediate-sos-panel")) return;
+        scheduleMounts();
+      }, true);
       document.addEventListener("change", e => {
         if (e.target && e.target.closest("#main") && e.target.tagName === "SELECT") {
           setTimeout(syncEvacuationOfflineMap, 120);
         }
       }, true);
+      setInterval(syncSosPanelsSafe, 1500);
+      scheduleMounts();
     })();
     (function initGovAlertCenterSosInbox() {
   const GOV_INBOX_KEY = "glof_safe_gov_rf_inbox_v1";
