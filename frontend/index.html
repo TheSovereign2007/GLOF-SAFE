@@ -2686,93 +2686,201 @@
       _toastT = setTimeout(() => t.remove(), 5000);
     }
 
-    // ---------- generic result renderer (works for every endpoint) ----------
+// ---------- generic result renderer (works for every endpoint) ----------
     const fmt = v => typeof v === "number" ? (Number.isInteger(v) ? v : +v.toFixed(4)) : v;
-    const NOISE_KEYS = new Set([
+    const GLOF_NOISE_KEYS = new Set([
       "thumbnail_url", "product_url", "preview_url", "quicklook_url",
       "download_url", "asset_url", "raw_url", "tile_url"
     ]);
 
-    function pickNumericSeries(arr) {
+    function fmtNum(n) {
+      const x = Number(n);
+      if (!Number.isFinite(x)) return "—";
+      if (Math.abs(x) >= 1000) return x.toLocaleString(undefined, { maximumFractionDigits: 1 });
+      return Number.isInteger(x) ? String(x) : x.toFixed(2).replace(/\.?0+$/, "");
+    }
+
+    function histStyleBarGraph(title, points, unit = "", badgeText = "") {
+      try {
+        const pts = (Array.isArray(points) ? points : [])
+          .map(p => ({ label: String(p && p.label != null ? p.label : ""), value: Number(p && p.value) }))
+          .filter(p => p.label && Number.isFinite(p.value));
+        if (pts.length < 2) return "";
+
+        const maxVal = Math.max(...pts.map(p => Math.abs(p.value)), 1);
+        return `<div class="sec" style="padding:1rem 1.1rem;border-radius:14px;border:1px solid rgba(148,163,184,.16);background:rgba(15,23,42,.45)">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:.75rem;margin-bottom:1.1rem">
+            <h4 style="margin:0;font-size:.95rem;font-weight:700;display:flex;align-items:center;gap:.45rem">
+              <span>📈</span><span>${esc(title)}</span>
+            </h4>
+            ${badgeText ? `<span style="font-size:.7rem;font-weight:800;letter-spacing:.05em;padding:.22rem .55rem;border-radius:999px;background:rgba(249,115,22,.18);color:#fb923c;border:1px solid rgba(249,115,22,.35)">${esc(badgeText)}</span>` : ""}
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(${Math.min(pts.length, 8)},minmax(54px,1fr));gap:.85rem;align-items:end;min-height:190px;padding:.5rem .25rem 0">
+            ${pts.slice(0, 8).map(p => {
+              const pct = Math.max(14, Math.min(100, (Math.abs(p.value) / maxVal) * 100));
+              const grad = p.value < 0
+                ? "linear-gradient(180deg,#f43f5e 0%,#fb923c 100%)"
+                : "linear-gradient(180deg,#7c5cff 0%,#06b6d4 100%)";
+              return `<div style="display:flex;flex-direction:column;align-items:center;height:100%;justify-content:flex-end">
+                <div style="font-size:.76rem;font-weight:700;color:#e2e8f0;margin-bottom:.4rem;white-space:nowrap">${esc(fmtNum(p.value))}${unit ? ` <span style="font-size:.68rem;opacity:.75">${esc(unit)}</span>` : ""}</div>
+                <div style="width:100%;max-width:140px;height:${pct}%;min-height:28px;border-radius:10px 10px 4px 4px;background:${grad};box-shadow:0 8px 24px rgba(14,165,233,.16)"></div>
+                <div style="font-size:.74rem;color:var(--mute);margin-top:.45rem;font-weight:600;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.label)}</div>
+              </div>`;
+            }).join("")}
+          </div>
+        </div>`;
+      } catch {
+        return "";
+      }
+    }
+
+    function depthZoneDiagram(title, d = {}) {
+      try {
+        const layers = [
+          { name: "Surface / Photic", band: "Upper Layer", y: 36, h: 48, fill: "rgba(34,211,238,.28)", stroke: "#22d3ee" },
+          { name: "Mid / Transition", band: "Attenuation Zone", y: 84, h: 54, fill: "rgba(14,165,233,.22)", stroke: "#38bdf8" },
+          { name: "Deep / Bed Zone", band: "Benthic / Floor", y: 138, h: 56, fill: "rgba(99,102,241,.24)", stroke: "#818cf8" }
+        ];
+        const metricNotes = Object.entries(d)
+          .filter(([k, v]) => typeof v === "number" && Number.isFinite(v) && !/^(id|lake_id|year|lat|latitude|lon|longitude)$/i.test(k))
+          .slice(0, 3);
+        const attenBars = [
+          { label: "Band A", h: 135, col: "#38bdf8" },
+          { label: "Band B", h: 98, col: "#2dd4bf" },
+          { label: "Band C", h: 64, col: "#a78bfa" }
+        ];
+        return `<div class="sec" style="padding:1rem 1.1rem;border-radius:14px;border:1px solid rgba(148,163,184,.16);background:rgba(15,23,42,.45)">
+          <h4 style="margin:0 0 .75rem 0;font-size:.95rem;font-weight:700">🌊 ${esc(title)} — Depth & Layer Profile</h4>
+          <svg viewBox="0 0 760 210" width="100%" style="display:block;border-radius:10px;background:#08111b;border:1px solid rgba(148,163,184,.14)">
+            <text x="16" y="22" fill="#94a3b8" font-size="10.5" font-weight="700">STRATIFIED DEPTH PROFILE</text>
+            <text x="530" y="22" fill="#94a3b8" font-size="10.5" font-weight="700">SIGNAL PENETRATION</text>
+            ${layers.map(l => `
+              <rect x="16" y="${l.y}" width="470" height="${l.h}" rx="6" fill="${l.fill}" stroke="${l.stroke}" stroke-width="1.2"/>
+              <text x="28" y="${l.y + 20}" fill="#f8fafc" font-size="11.5" font-weight="700">${esc(l.name)}</text>
+              <text x="28" y="${l.y + 36}" fill="#cbd5e1" font-size="10">${esc(l.band)}</text>
+            `).join("")}
+            <polygon points="16,194 140,148 310,170 486,154 486,194" fill="rgba(217,119,6,.42)" stroke="#fbbf24" stroke-width="1.5"/>
+            <text x="28" y="186" fill="#fde68a" font-size="10" font-weight="700">SUBSTRATE / BED CONTOUR</text>
+            ${attenBars.map((b, i) => {
+              const bx = 540 + i * 68;
+              return `<g>
+                <rect x="${bx}" y="36" width="28" height="${b.h}" rx="5" fill="${b.col}" opacity="0.85"/>
+                <line x1="${bx + 14}" y1="${36 + b.h}" x2="${bx + 14}" y2="188" stroke="${b.col}" stroke-dasharray="3 3" stroke-width="1.5"/>
+                <text x="${bx - 2}" y="202" fill="#cbd5e1" font-size="9.5" font-weight="700">${esc(b.label)}</text>
+              </g>`;
+            }).join("")}
+          </svg>
+          ${metricNotes.length ? `<div style="display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.65rem">${metricNotes.map(([k, v]) => `<span class="chip">${esc(k.replace(/_/g, " "))}: <b>${esc(fmtNum(v))}</b></span>`).join("")}</div>` : ""}
+        </div>`;
+      } catch {
+        return "";
+      }
+    }
+
+    function floodSlopeDiagram(title, d = {}) {
+      try {
+        const nums = Object.entries(d).filter(([, v]) => typeof v === "number" && Number.isFinite(v)).slice(0, 3);
+        return `<div class="sec" style="padding:1rem 1.1rem;border-radius:14px;border:1px solid rgba(148,163,184,.16);background:rgba(15,23,42,.45)">
+          <h4 style="margin:0 0 .75rem 0;font-size:.95rem;font-weight:700">⛰️ ${esc(title)} — Terrain & Runout Profile</h4>
+          <svg viewBox="0 0 760 190" width="100%" style="display:block;border-radius:10px;background:#09121c;border:1px solid rgba(148,163,184,.14)">
+            <polygon points="0,35 190,35 390,125 570,155 760,162 760,190 0,190" fill="#1e293b"/>
+            <polygon points="190,35 390,125 570,155 470,155 320,125 175,65" fill="rgba(56,189,248,.35)"/>
+            <polyline points="0,35 190,35 390,125 570,155 760,162" fill="none" stroke="#f59e0b" stroke-width="2.5"/>
+            <line x1="175" y1="65" x2="570" y2="155" stroke="#38bdf8" stroke-width="2" stroke-dasharray="6 4"/>
+            <text x="20" y="24" fill="#fbbf24" font-size="10.5" font-weight="700">GLACIAL BASIN / RELEASE ZONE</text>
+            <text x="275" y="95" fill="#7dd3fc" font-size="10.5" font-weight="700">INUNDATION & FLOW ENVELOPE</text>
+            <text x="560" y="142" fill="#fde68a" font-size="10.5" font-weight="700">VALLEY RUNOUT / SAFE RIDGE</text>
+          </svg>
+          ${nums.length ? `<div style="display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.65rem">${nums.map(([k, v]) => `<span class="chip">${esc(k.replace(/_/g, " "))}: <b>${esc(fmtNum(v))}</b></span>`).join("")}</div>` : ""}
+        </div>`;
+      } catch {
+        return "";
+      }
+    }
+
+    function nodeTopologyDiagram(title, d = {}) {
+      try {
+        const rawNodes = Array.isArray(d.steps) ? d.steps
+          : Array.isArray(d.cascade) ? d.cascade
+          : Array.isArray(d.stages) ? d.stages
+          : ["Telemetry", "Signal Filter", "Risk Engine", "Dispatch"];
+        const nodes = rawNodes
+          .map((n, i) => (n && typeof n === "object" ? (n.name || n.stage || n.label || `Node ${i + 1}`) : String(n || `Node ${i + 1}`)))
+          .slice(0, 4);
+        const stepW = 155;
+        const gap = 34;
+        return `<div class="sec" style="padding:1rem 1.1rem;border-radius:14px;border:1px solid rgba(148,163,184,.16);background:rgba(15,23,42,.45)">
+          <h4 style="margin:0 0 .75rem 0;font-size:.95rem;font-weight:700">🔀 ${esc(title)} — Signal & Execution Graph</h4>
+          <svg viewBox="0 0 760 130" width="100%" style="display:block;border-radius:10px;background:#08101a;border:1px solid rgba(148,163,184,.14)">
+            <defs>
+              <marker id="glofArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+              </marker>
+            </defs>
+            ${nodes.map((label, idx) => {
+              const x = 18 + idx * (stepW + gap);
+              return `<g>
+                <rect x="${x}" y="32" width="${stepW}" height="64" rx="10" fill="rgba(30,41,59,.9)" stroke="#38bdf8" stroke-width="1.5"/>
+                <text x="${x + 12}" y="52" fill="#38bdf8" font-size="9.5" font-weight="800">NODE ${idx + 1}</text>
+                <text x="${x + 12}" y="74" fill="#f8fafc" font-size="11" font-weight="700">${esc(String(label).slice(0, 20))}</text>
+                ${idx < nodes.length - 1 ? `<line x1="${x + stepW + 4}" y1="64" x2="${x + stepW + gap - 6}" y2="64" stroke="#38bdf8" stroke-width="2" marker-end="url(#glofArrow)"/>` : ""}
+              </g>`;
+            }).join("")}
+          </svg>
+        </div>`;
+      } catch {
+        return "";
+      }
+    }
+
+    function recoveryTrackDiagram(title, d = {}) {
+      try {
+        const stages = ["IMPACT", "ASSESSMENT", "RELIEF", "REBUILD"];
+        const current = String(d.stage || "").toUpperCase();
+        return `<div class="sec" style="padding:1rem 1.1rem;border-radius:14px;border:1px solid rgba(148,163,184,.16);background:rgba(15,23,42,.45)">
+          <h4 style="margin:0 0 .75rem 0;font-size:.95rem;font-weight:700">🛠️ ${esc(title)} — Recovery Phase Track</h4>
+          <svg viewBox="0 0 760 115" width="100%" style="display:block;border-radius:10px;background:#08101a;border:1px solid rgba(148,163,184,.14)">
+            <line x1="80" y1="54" x2="680" y2="54" stroke="#334155" stroke-width="4"/>
+            ${stages.map((st, i) => {
+              const cx = 95 + i * 190;
+              const active = current && st.includes(current);
+              const fill = active ? "#22c55e" : "#0ea5e9";
+              return `<g>
+                <circle cx="${cx}" cy="54" r="14" fill="${fill}" stroke="#0f172a" stroke-width="3"/>
+                <text x="${cx}" y="58" text-anchor="middle" fill="#fff" font-size="10" font-weight="800">${i + 1}</text>
+                <text x="${cx}" y="88" text-anchor="middle" fill="${active ? "#86efac" : "#e2e8f0"}" font-size="10.5" font-weight="700">${esc(st)}</text>
+              </g>`;
+            }).join("")}
+          </svg>
+        </div>`;
+      } catch {
+        return "";
+      }
+    }
+
+    function pickBestArraySeries(arr) {
       if (!Array.isArray(arr) || arr.length < 2) return null;
       const objs = arr.filter(x => x && typeof x === "object" && !Array.isArray(x));
       if (objs.length < 2) return null;
       const keys = [...new Set(objs.flatMap(o => Object.keys(o)))];
-      const valKey = keys.find(k =>
-        !/^(id|lake_id|code|year|lat|latitude|lon|longitude)$/i.test(k) &&
+      const numKey = keys.find(k =>
+        !/^(id|lake_id|code|lat|latitude|lon|longitude)$/i.test(k) &&
         objs.some(o => typeof o[k] === "number" && Number.isFinite(o[k]))
       );
-      if (!valKey) return null;
+      if (!numKey) return null;
       const lblKey = keys.find(k =>
-        k !== valKey && !NOISE_KEYS.has(k) &&
+        k !== numKey && !GLOF_NOISE_KEYS.has(k) &&
         objs.some(o => o[k] !== null && o[k] !== undefined && typeof o[k] !== "object")
       );
       if (!lblKey) return null;
       const pts = objs
-        .map(o => ({ label: String(o[lblKey] ?? ""), value: Number(o[valKey]) }))
+        .map(o => ({ label: String(o[lblKey] ?? ""), value: Number(o[numKey]) }))
         .filter(p => p.label && Number.isFinite(p.value));
-      return pts.length >= 2 ? { title: `${lblKey.replace(/_/g, " ")} → ${valKey.replace(/_/g, " ")}`, pts } : null;
-    }
-
-    function renderBarChart(title, pts, accent = "var(--pri)") {
-      if (!Array.isArray(pts) || !pts.length) return "";
-      const sliced = pts.slice(0, 12);
-      const maxAbs = Math.max(...sliced.map(p => Math.abs(Number(p.value) || 0)), 1);
-      return `<div class="sec">
-        <h4>${esc(title)}</h4>
-        <div class="bars">${sliced.map(p => {
-          const val = Number(p.value) || 0;
-          const pct = Math.max(8, Math.min(100, (Math.abs(val) / maxAbs) * 100));
-          const barCol = val < 0 ? "var(--HIGH)" : accent;
-          return `<div style="height:${pct}%;background:${barCol}"><em>${esc(String(fmt(val)))}</em><u>${esc(String(p.label).slice(0, 12))}</u></div>`;
-        }).join("")}</div>
-      </div>`;
-    }
-
-    function renderFlowDiagram(title, steps, accent = "var(--pri2)") {
-      const clean = (Array.isArray(steps) ? steps : [])
-        .map(s => (s && typeof s === "object" ? (s.name || s.stage || s.step || s.label || "") : String(s || "")))
-        .map(s => s.trim())
-        .filter(Boolean)
-        .slice(0, 6);
-      if (clean.length < 2) return "";
-      return `<div class="sec">
-        <h4>${esc(title)}</h4>
-        <div style="display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;margin-top:.35rem">
-          ${clean.map((st, idx) => `
-            <div style="padding:.48rem .72rem;border-radius:10px;border:1px solid color-mix(in srgb, ${accent} 45%, transparent);background:color-mix(in srgb, ${accent} 13%, transparent);font-size:.8rem;line-height:1.25">
-              <div style="font-size:.66rem;opacity:.72;font-weight:800;letter-spacing:.04em">STAGE ${idx + 1}</div>
-              <b>${esc(st)}</b>
-            </div>
-            ${idx < clean.length - 1 ? `<span style="color:var(--mute);font-weight:900">→</span>` : ""}
-          `).join("")}
-        </div>
-      </div>`;
-    }
-
-    function renderComparisonBars(title, pairs) {
-      const items = (pairs || []).filter(p => p && Number.isFinite(Number(p.value)));
-      if (!items.length) return "";
-      const peak = Math.max(...items.map(p => Math.abs(Number(p.value))), 1);
-      return `<div class="sec">
-        <h4>${esc(title)}</h4>
-        <div style="display:grid;gap:.55rem;margin-top:.35rem">
-          ${items.map(p => {
-            const num = Number(p.value);
-            const pct = Math.max(5, Math.min(100, (Math.abs(num) / peak) * 100));
-            const c = p.color || "var(--pri)";
-            return `<div>
-              <div style="display:flex;justify-content:space-between;font-size:.8rem;gap:.5rem">
-                <span style="color:var(--mute);font-weight:700">${esc(p.label)}</span>
-                <b>${esc(String(fmt(num)))}${p.unit ? " " + esc(p.unit) : ""}</b>
-              </div>
-              <div style="height:9px;border-radius:999px;background:rgba(148,163,184,.16);overflow:hidden;margin-top:4px">
-                <div style="width:${pct}%;height:100%;border-radius:999px;background:${c}"></div>
-              </div>
-            </div>`;
-          }).join("")}
-        </div>
-      </div>`;
+      return pts.length >= 2 ? {
+        title: `${lblKey.replace(/_/g, " ")} — ${numKey.replace(/_/g, " ")}`,
+        unit: /pct|percent|cover|cloud|ndwi|ndti/i.test(numKey) ? "%" : (/area|km2/i.test(numKey) ? "km²" : ""),
+        pts
+      } : null;
     }
 
     function R(v) {
@@ -2792,36 +2900,36 @@
         if (typeof v[0] !== "object") {
           return `<div style="display:flex;flex-wrap:wrap;gap:.35rem">${v.map(x => `<span class="chip">${esc(fmt(x))}</span>`).join("")}</div>`;
         }
-        const series = pickNumericSeries(v);
-        const chartHtml = series ? renderBarChart(series.title, series.pts) : "";
+        const series = pickBestArraySeries(v);
+        const graphHtml = series ? histStyleBarGraph(series.title, series.pts, series.unit) : "";
         const cols = [...new Set(
           v.slice(0, 8).flatMap(o =>
             o && typeof o === "object"
-              ? Object.keys(o).filter(k => !NOISE_KEYS.has(k) && (typeof o[k] !== "object" || o[k] === null))
+              ? Object.keys(o).filter(k => !GLOF_NOISE_KEYS.has(k) && (typeof o[k] !== "object" || o[k] === null))
               : []
           )
         )].slice(0, 10);
         const tableHtml = cols.length
           ? `<div class="tw"><table><tr>${cols.map(c => `<th>${esc(c.replace(/_/g, " "))}</th>`).join("")}</tr>${v.slice(0, 200).map(o => `<tr>${cols.map(c => `<td>${R(o ? o[c] : undefined)}</td>`).join("")}</tr>`).join("")}</table></div>`
           : `<pre>${esc(JSON.stringify(v, null, 1))}</pre>`;
-        return chartHtml + tableHtml;
+        return graphHtml + tableHtml;
       }
 
-      const entries = Object.entries(v).filter(([k]) => !NOISE_KEYS.has(k));
+      const entries = Object.entries(v).filter(([k]) => !GLOF_NOISE_KEYS.has(k));
       const prim = entries.filter(([, x]) => typeof x !== "object" || x === null);
       const nest = entries.filter(([, x]) => x && typeof x === "object");
 
-      const numericMeters = prim
+      const numEntries = prim
         .filter(([k, x]) => typeof x === "number" && Number.isFinite(x) && !/^(id|lake_id|year|lat|latitude|lon|longitude)$/i.test(k))
-        .slice(0, 4)
-        .map(([k, x]) => ({
-          label: k.replace(/_/g, " "),
-          value: x,
-          unit: /pct|percent|cover|cloud|ndwi|ndti/i.test(k) ? "%" : "",
-          color: /risk|flood|depth|anomaly|spike|turbidity|damage|hazard/i.test(k) ? "var(--HIGH)" : "var(--pri)"
-        }));
+        .slice(0, 6);
 
-      const meterBlock = numericMeters.length ? renderComparisonBars("Key Metrics", numericMeters) : "";
+      const graphHtml = numEntries.length >= 2
+        ? histStyleBarGraph(
+            "Numeric Comparison",
+            numEntries.map(([k, x]) => ({ label: k.replace(/_/g, " "), value: x }))
+          )
+        : "";
+
       const kvBlock = prim.length
         ? `<div class="kv">${prim.map(([k, x]) => `<span>${esc(k.replace(/_/g, " "))}</span><b>${R(x)}</b>`).join("")}</div>`
         : "";
@@ -2829,7 +2937,7 @@
         .map(([k, x]) => `<div class="sec"><h4>${esc(k.replace(/_/g, " "))}</h4>${R(x)}</div>`)
         .join("");
 
-      return meterBlock + kvBlock + nestBlock;
+      return graphHtml + kvBlock + nestBlock;
     }
 
     const ring = (s, l, max = 100) => {
@@ -2845,48 +2953,33 @@
       if (!d || typeof d !== "object") return h;
       const title = (it && it.t) ? String(it.t) : "";
 
-      // 1. Risk Gauge (Pre-Disaster & Present Live)
       if (typeof d.risk_score === "number" && Number.isFinite(d.risk_score) && d.risk_level) {
         h += ring(d.risk_score, String(d.risk_level).toUpperCase(), d.risk_score > 20 ? 100 : 12);
       }
 
-      // 2. Growth Forecast / Projection Trend (Pre-Disaster)
       if (Array.isArray(d.historical_years) && d.target_year !== undefined) {
         const years = [...d.historical_years, d.target_year];
         const areas = [...(Array.isArray(d.historical_area_km2) ? d.historical_area_km2 : []), d.projected_area_km2]
           .map(Number)
           .filter(Number.isFinite);
         if (years.length === areas.length && areas.length >= 2) {
-          h += renderBarChart("Projected Lake Area (km²)", years.map((y, i) => ({ label: y, value: areas[i] })), "var(--pri2)");
+          h += histStyleBarGraph(
+            "Lake Area Progression & Projection",
+            years.map((y, i) => ({ label: y, value: areas[i] })),
+            "km²",
+            "PROJECTION"
+          );
         }
       }
 
-      // 3. Before / After or Impact Comparison Bars (Pre-Disaster & Post-Disaster)
-      const cmpPairs = [];
-      for (const [k, val] of Object.entries(d)) {
-        if (typeof val === "number" && Number.isFinite(val) && /(before|after|pre_|post_|initial|final|exposed|affected|rescued|depth|lead_time|runout)/i.test(k)) {
-          cmpPairs.push({ label: k.replace(/_/g, " "), value: val });
-        }
-      }
-      if (cmpPairs.length >= 2) {
-        h += renderComparisonBars("Comparative Impact & Metrics", cmpPairs.slice(0, 6), "var(--pri2)");
-      }
-
-      // 4. Pipeline / Cascade / Bayesian Flow Diagram (Present Live)
-      if (/pipeline|cascade|bayesian|flow|sensor\s*flow/i.test(title)) {
-        const rawSteps = Array.isArray(d.steps) ? d.steps
-          : Array.isArray(d.stages) ? d.stages
-          : Array.isArray(d.cascade) ? d.cascade
-          : ["Telemetry / Input", "Anomaly & Signal Check", "Risk Fusion", "Action / Alert"];
-        h += renderFlowDiagram("Operational Flow Diagram", rawSteps, "var(--pri2)");
-      }
-
-      // 5. Recovery Stage Diagram (Post-Disaster)
-      if (d.stage || Array.isArray(d.recovery_stages) || /recovery/i.test(title)) {
-        const order = ["DISASTER", "RESCUE", "RELIEF", "RECOVERY"];
-        const current = String(d.stage || "").toUpperCase();
-        const mapped = order.map(st => st === current ? `● ${st} (ACTIVE)` : st);
-        h += renderFlowDiagram("Post-Disaster Recovery Stages", mapped, "var(--LOW)");
+      if (/bathymetry|volume|ndwi|turbidity|ndti|sediment/i.test(title)) {
+        h += depthZoneDiagram(title, d);
+      } else if (/flood|inundation|runout|slope|dem|evacuation/i.test(title)) {
+        h += floodSlopeDiagram(title, d);
+      } else if (/pipeline|flow|cascade|bayesian|siren|cap/i.test(title)) {
+        h += nodeTopologyDiagram(title, d);
+      } else if (/recovery|damage|re-planning/i.test(title) || d.stage) {
+        h += recoveryTrackDiagram(title || "Recovery", d);
       }
 
       return h;
